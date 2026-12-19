@@ -73,7 +73,7 @@ Com Python 3.10 ou mais recente, execute na raiz do guia:
 python -B -m unittest discover -s tests -v
 ```
 
-Os testes usam EPUBs sintéticos gerados em pastas temporárias.
+A suíte usa arquivos sintéticos em pastas temporárias para testar o fluxo da obra e a leitura de EPUBs, documentos e legendas. Os testes de extração de PDF são pulados quando o [PyMuPDF](docs/pdf.md) está ausente.
 
 Para validar os esquemas, os links e a instalação, use um ambiente virtual ativo com a pasta de executáveis no PATH. A instalação pode precisar de rede. No PowerShell, a partir da raiz do guia, use um diretório de ambiente novo.
 

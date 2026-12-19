@@ -10,7 +10,8 @@ Para executar o projeto, consulte os [testes locais](../README.md#testes-locais)
 | Registro | Cadastro v2, vigência de revisões, migração e geração de vistas pela linha de comando. | `d061fbf`, `dbb1315` |
 | Continuidade | Glossário, vozes e índice local de segmentos. | `9e5780a`, `149d17c` |
 | Trabalho editorial | Memória por momento narrativo, dez passagens de revisão e painel por arco. | `7315cb8`, `c534b26`, `19e94f1` |
-| Versão 1.0.0 | Consolidação do roteiro e da consulta narrativa na biblioteca central. | `d45cdba`, `c92eb03` |
+| Versão 0.2.0 | Consolidação do roteiro, da consulta narrativa e da conferência editorial. | `d45cdba` |
+| Versão 1.0.0 | Atualização da versão do pacote. | `c92eb03` |
 | Revisão por cena | Filtros por ciclo, ponto de vista e conhecimento, busca de termos afetados e importação por bloco. | `8930da7` |
 | Avaliação de alterações | [Comparação cega com Re:Zero](regressao-rezero.md) e apuração por capítulo e critério. | `f7ee2cc` |
 

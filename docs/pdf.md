@@ -1,6 +1,6 @@
 # Leitura de PDF
 
-O comando `traducao documento livro.pdf` lê a camada de texto do PDF local e imprime JSON. Somente essa entrada requer PyMuPDF. A dependência não acompanha o guia. Confira as [condições de uso da Artifex](https://pymupdf.readthedocs.io/en/latest/about.html) (AGPL ou licença comercial). Se optar por usá-la, instale no mesmo ambiente do comando com `python -m pip install pymupdf`. Testado com PyMuPDF 2.3.
+O comando `traducao documento livro.pdf` lê a camada de texto do PDF local e imprime JSON. Somente essa entrada requer PyMuPDF. A dependência não acompanha o guia. Confira as [condições de uso da Artifex](https://pymupdf.readthedocs.io/en/latest/about.html) (AGPL ou licença comercial). Se optar por usá-la, instale no mesmo ambiente do comando com `python -m pip install pymupdf`.
 
 Confira o hash `sha256` da edição, o total de páginas em `pages` e a sequência `segments`. Cada item traz número de linha global (`id`), página a partir de 1 (`page`), texto (`source`) e espaço reservado para tradução (`target`). Reúna quebras tipográficas pelo contexto. Confira visualmente colunas, hifenização, texto em imagens, cabeçalhos e notas antes de definir as unidades.
 
