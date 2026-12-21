@@ -23,6 +23,8 @@ Use `Referências/` conforme houver material auxiliar local. Para automatizar o 
 
 Para fontes em TXT, Markdown, HTML, XHTML, DOCX, ODT, PPTX, PDF, EPUB, SRT ou VTT, consulte a [leitura de documentos](docs/documentos.md). Reúna os fragmentos de formatação antes da leitura e confira no arquivo original o que ficou fora da extração.
 
+Para balões de mangá, fontes, comparação visual e CBZ, siga os [perfis de diagramação](docs/manga.md).
+
 Para imagens avulsas, mangás e páginas digitalizadas, siga os [modos de tradução de imagens](docs/imagens.md). Preserve a arte com tradução abaixo por padrão. Se solicitado, faça uma cópia localizada ou entregue ambas.
 
 Para obras em EPUB com entrega em Markdown, siga o [guia de preparação do volume e preservação das ilustrações](docs/traduzir-epub.md).

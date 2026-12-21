@@ -15,6 +15,8 @@ Escolha o modo por obra ou pelo pedido atual. Aplique as [passagens e a revisão
 3. Traduza em contexto. Leia as falas em sequência para testar voz, hesitação, interrupções e frases que continuam em outro balão. Confira os termos do projeto. Planeje quebras por grupos de sentido sem cortar informação para caber.
 4. Na cópia localizada, cubra apenas as letras. Preserve rabichos, traços, molduras, retículas, orientação da página e desenho. Combine peso, contraste e destaque com a arte. Em fundos complexos, restaure e confira o fundo separadamente antes da composição. Se isso comprometer a arte ou a leitura, forneça a tradução abaixo e registre a localização pendente por região.
 
+Para ajustar o texto ao balão, comparar versões e exportar PNG ou CBZ, siga os [perfis de diagramação](manga.md). O método simples abaixo continua disponível para fichas existentes.
+
 ## Montagem local opcional
 
 Com Node.js 18 ou superior, use [imagens.mjs](../tools/imagens.mjs) na raiz do guia. A ferramenta diagrama texto já traduzido. A leitura, a tradução e a revisão ficam a cargo de quem traduz. Use PNG ou JPEG estático, na orientação correta e de fonte confiável. Para páginas sem texto, mantenha o arquivo original.

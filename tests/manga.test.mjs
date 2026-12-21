@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const {createCanvas,loadImage}=require('@napi-rs/canvas');
+const Zip=require('jszip');
+const script=fileURLToPath(new URL('../tools/manga.mjs',import.meta.url));
+function fixture(t) {
+  const cwd=mkdtempSync(join(tmpdir(),'manga-'));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  const c=createCanvas(200,280), ctx=c.getContext('2d');
+  ctx.fillRect(0,0,200,280);
+  ctx.fillStyle='white';ctx.fillRect(20,20,160,240);
+  ctx.fillStyle='black';ctx.fillRect(85,100,20,40);
+  writeFileSync(join(cwd,'page.png'),c.toBuffer('image/png'));
+  const region={box:[20,20,160,240],masks:[[80,98,30,48]],text:'Quê? Não é só você!'};
+  const page={image:'page.png',regions:[region]};
+  const book={title:'01 <&',pages:[page],size:32};
+  function run(name,ok=true,detect=false) {
+    writeFileSync(join(cwd,'book.json'),JSON.stringify(book));
+    const p=spawnSync(process.execPath,[script,...(detect?['detect','page.png']:['build','book.json']),name],{cwd});
+    assert.equal(p.status===0,ok,p.stderr.toString());
+  }
+  return {cwd,book,page,region,run};
+}
+
+test('detecta tinta e preserva o exterior do balão',async t=>{
+  const {cwd,page,book,run}=fixture(t);
+  run('found',true,true);
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd,'found')))[0].masks,[[83,98,24,44]]);
+  book.pages.push({...page,regions:[{keep:true,text:'Som'}]});
+  run('out');run('out',false);
+  const get=name=>readFileSync(join(cwd,'out',name));
+  const report=JSON.parse(get('layout.json'));
+  assert.ok(report[0].report[0].lines.length>1);
+  assert.ok(report[1].report[0].keep);
+  assert.ok(report[0].changedPixels>0);
+  assert.equal(report[0].outsideRegions,0);
+  assert.equal(report[1].changedPixels,0);
+  assert.match(get('0001.svg').toString(),/<text /);
+  assert.match(get('compare.html').toString(),/01 &lt;&amp;/);
+  const zip=await Zip.loadAsync(get('localized.cbz'));
+  assert.deepEqual(Object.keys(zip.files),['0001.png','0002.png']);
+  assert.deepEqual(await zip.file('0001.png').async('nodebuffer'),get('0001.png'));
+  const ctx=createCanvas(200,280).getContext('2d');
+  ctx.drawImage(await loadImage(get('0001.png')),0,0);
+  const pixels=ctx.getImageData(0,0,200,280).data;
+  for(let y=0;y<280;y++) for(let x=0;x<200;x++)
+    if(x<20||x>=180||y<20||y>=260) assert.equal(pixels[(y*200+x)*4],0);
+});
+
+test('gira e recusa estouro, colisões e fontes ausentes',t=>{
+  const {cwd,region,page,run}=fixture(t);
+  region.angle=-72;region.text='Nããão!';region.role='shout';
+  run('tilt');
+  assert.match(readFileSync(join(cwd,'tilt/0001.svg'),'utf8'),/rotate\(-72 /);
+  region.font='Missing-test-family-123';run('font',false);delete region.font;
+  region.text='W'.repeat(120);run('overflow',false);
+  region.text='Oi';page.regions.push({...region,masks:[[32,44,4,5]]});
+  run('collision',false);
+  assert.equal(existsSync(join(cwd,'collision/localized.cbz')),false);
+});

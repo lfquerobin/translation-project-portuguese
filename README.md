@@ -2,6 +2,8 @@
 
 Guia para traduzir literatura de qualquer idioma para o português. O padrão é o português brasileiro. Respeite a variedade escolhida para a obra. Cada obra ou versão em trabalho tem seu próprio repositório, com os textos, as fontes, o glossário e o registro das revisões.
 
+Para balões, tipografia expressiva, provas lado a lado e exportação em CBZ, consulte [diagramação de mangá](docs/manga.md).
+
 Para traduzir mangás, ilustrações e páginas digitalizadas, veja [como preservar a arte, localizar o texto ou gerar as duas versões](docs/imagens.md).
 
 ## Comece com uma cena
