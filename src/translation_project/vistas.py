@@ -54,9 +54,10 @@ def gerar_vistas(dados, status, raiz=None):
     ]
     if not status["unidades"]:
         acompanhamento += ["Projeto em preparação.", ""]
+    final = ["Revisão final"] if any("revisao_final" in u for u in status["unidades"]) else []
     acompanhamento += [
-        linha_tabela(["Unidade", "Cobertura", *ETAPAS, "Imagens", "Notas", "Edição de trabalho"]),
-        linha_tabela(["---"] * (len(ETAPAS) + 5)),
+        linha_tabela(["Unidade", "Cobertura", *ETAPAS, "Imagens", "Notas", *final, "Edição de trabalho"]),
+        linha_tabela(["---"] * (len(ETAPAS) + 5 + len(final))),
     ]
     for unidade in status["unidades"]:
         rotulo = re.sub(r"([\[\]\\])", r"\\\1", unidade["id"])
@@ -64,7 +65,8 @@ def gerar_vistas(dados, status, raiz=None):
         acompanhamento.append(linha_tabela([
             link, unidade["cobertura"],
             *(unidade["revisoes"][etapa]["estado"] for etapa in ETAPAS),
-            unidade["inspecoes"]["imagens"], unidade["inspecoes"]["notas"], unidade["estado"],
+            unidade["inspecoes"]["imagens"], unidade["inspecoes"]["notas"],
+            *([unidade["revisao_final"]] if final else []), unidade["estado"],
         ]))
     pendencias = [
         "# Pendências editoriais", "",
@@ -145,6 +147,10 @@ def _resumo_painel(unidades):
             rotulo, f"{estados['concluida']}/{total - estados['inaplicavel']}",
             estados["inaplicavel"], estados["desatualizada"],
         ]))
+    if any("revisao_final" in u for u in unidades):
+        contagem = Counter(u["revisao_final"] for u in unidades)
+        linhas.append(linha_tabela(["Revisão final", f"{contagem['concluida']}/{total}", 0,
+                                    contagem["desatualizada"]]))
     linhas.append("")
     for tipo in ("imagens", "notas"):
         estados = Counter(item["inspecoes"][tipo] for item in unidades)
@@ -184,6 +190,8 @@ def _arcos(dados, unidades):
             etapas = {e: u["revisoes"][e]["estado"] for e in ETAPAS}
             abertas = [e for e, estado in {**etapas, **u["inspecoes"]}.items()
                        if estado not in ("concluida", "inaplicavel")]
+            if u.get("revisao_final", "concluida") != "concluida":
+                abertas.append("revisao_final")
             abertas.extend(u.get("etapas_locais_abertas", []))
             if u["bloqueios"]:
                 acao = "Investigar " + ", ".join(u["bloqueios"])

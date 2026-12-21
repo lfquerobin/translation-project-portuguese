@@ -100,6 +100,51 @@
     "texto": {"type": "string", "pattern": "\\S"},
     "textos": {"type": "array", "items": {"$ref": "#/$defs/texto"}},
     "caminhoOpcional": {"type": ["string", "null"], "pattern": "\\S"},
+    "revisaoFinal": {
+      "type": "object",
+      "required": ["estado"],
+      "oneOf": [
+        {"properties": {"estado": {"const": "pendente"}}},
+        {
+          "required": ["motivo"],
+          "properties": {
+            "estado": {"enum": ["parcial", "interrompida"]},
+            "motivo": {"$ref": "#/$defs/texto"}
+          }
+        },
+        {
+          "required": ["estado", "data", "modalidade", "arquivo_anterior", "hash_anterior",
+                       "hash_texto", "alteracoes", "etapas", "eventos", "evidencias"],
+          "additionalProperties": false,
+          "properties": {
+            "estado": {"const": "concluida"},
+            "data": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+            "modalidade": {"enum": ["individual", "independente"]},
+            "arquivo_anterior": {"$ref": "#/$defs/texto"},
+            "hash_anterior": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "hash_texto": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "alteracoes": {"type": "integer", "minimum": 0},
+            "etapas": {
+              "enum": [
+                ["decima_concluida", "leitura_traducao", "cotejo_original", "cotejo_intermediaria",
+                 "decisao", "releitura_final", "verificacao"],
+                ["decima_concluida", "leitura_traducao", "cotejo_original",
+                 "decisao", "releitura_final", "verificacao"],
+                ["decima_concluida", "leitura_traducao", "cotejo_intermediaria",
+                 "decisao", "releitura_final", "verificacao"]
+              ]
+            },
+            "eventos": {
+              "type": "object",
+              "propertyNames": {"enum": ["fidelidade_original", "fidelidade_intermediaria",
+                                          "naturalidade", "falantes", "formato"]},
+              "additionalProperties": {"$ref": "#/$defs/texto"}
+            },
+            "evidencias": {"type": "array", "items": {"$ref": "#/$defs/texto"}, "minItems": 1}
+          }
+        }
+      ]
+    },
     "unidade": {
       "type": "object",
       "required": [
@@ -122,6 +167,7 @@
         "titulo": {"$ref": "#/$defs/texto"},
         "arco": {"type": ["integer", "string", "null"], "minLength": 1},
         "edicao": {"type": ["string", "null"]},
+        "revisao_final": {"$ref": "#/$defs/revisaoFinal"},
         "revisoes_legadas": {"type": "object"},
         "ordem": {
           "type": "integer",

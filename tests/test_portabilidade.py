@@ -31,6 +31,7 @@ class Portabilidade(unittest.TestCase):
         u = dados["unidades"][0]
         arquivo.write_bytes(b"A\r\nB\r\n")
         fonte.write_bytes(b"X\r\nY")
+        u["revisao_final"].update(hash_texto=hashes_arquivo(arquivo)[0], alteracoes=1)
         for item in [*u["historico"], u["cobertura"], u["imagens"], u["notas"]]:
             item["hash_texto"] = sha256_arquivo(arquivo)
             if "fonte" in item:

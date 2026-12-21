@@ -140,6 +140,34 @@
           "estado": "inaplicavel",
           "hash_texto": "8eff0ff5caad3bd954cc5caff7fd02ba35d9d1a9bb981449d2d07f9e9f0b64f9",
           "motivo": "Não há notas."
+        },
+        "revisao_final": {
+          "estado": "concluida",
+          "data": "2026-12-01",
+          "modalidade": "individual",
+          "arquivo_anterior": "decima.txt",
+          "hash_anterior": "8eff0ff5caad3bd954cc5caff7fd02ba35d9d1a9bb981449d2d07f9e9f0b64f9",
+          "hash_texto": "8eff0ff5caad3bd954cc5caff7fd02ba35d9d1a9bb981449d2d07f9e9f0b64f9",
+          "alteracoes": 0,
+          "etapas": [
+            "decima_concluida",
+            "leitura_traducao",
+            "cotejo_original",
+            "cotejo_intermediaria",
+            "decisao",
+            "releitura_final",
+            "verificacao"
+          ],
+          "eventos": {
+            "fidelidade_original": "O2",
+            "fidelidade_intermediaria": "I",
+            "falantes": "F",
+            "naturalidade": "N",
+            "formato": "A"
+          },
+          "evidencias": [
+            "Mantida a condição no pedido de volta."
+          ]
         }
       }
     ],
@@ -152,7 +180,7 @@
         "conjunto": {
           "estado": "concluida",
           "data": "2026-12-01",
-          "hash": "6fca3725dc008bf31f40b83863365de84300d7489b528f6458ab26bfee6a4520",
+          "hash": "667d8a4347e8c25edf1009f67f0e737fc40e3d4e6a87bc88144b18782a9cdac2",
           "evidencias": [
             "Conferi sumário e unidade."
           ]
@@ -172,7 +200,8 @@
     "texto.md": "— Só volto se você pedir.\n",
     "original.txt": "—Solo volveré si me lo pides.\n",
     "ponte.txt": "“I’ll only come back if you ask me to.”\n",
-    "sumario.md": "[Volta](texto.md)\n"
+    "sumario.md": "[Volta](texto.md)\n",
+    "decima.txt": "— Só volto se você pedir.\n"
   },
   "casos": [
     {
@@ -266,7 +295,7 @@
         ]
       ],
       "esperado": {
-        "estado": "revisada_edicao_trabalho",
+        "estado": "em_trabalho",
         "original": "concluida",
         "intermediaria": "desatualizada",
         "conjunto": "desatualizada",
@@ -279,7 +308,7 @@
         "ponte.txt": null
       },
       "esperado": {
-        "estado": "revisada_edicao_trabalho",
+        "estado": "em_trabalho",
         "original": "concluida",
         "intermediaria": "desatualizada",
         "conjunto": "desatualizada"

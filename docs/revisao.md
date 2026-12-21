@@ -16,18 +16,20 @@ Teste a inferência também nas linhas que ficaram como vieram. A marca de um ca
 
 Faça esta leitura em cada unidade depois da décima passagem, mesmo que a finalização não tenha exigido emendas. Para um trecho avulso, revise o trecho inteiro após as passagens pertinentes. Preserve a versão de partida e trabalhe numa cópia, em memória se for um trecho avulso. Com colaboração autorizada, prefira um leitor independente. Entregue a cópia, as convenções, as fontes e o contexto anterior permitido, sem pareceres nem versões concorrentes.
 
+Separe as leituras mesmo numa sessão única. Identifique a cópia que encerrou a décima passagem, a unidade e os limites. Em trabalho independente, o leitor recebe a cópia somente depois desse registro. Não envie material a terceiros sem autorização.
+
 1. Leia a tradução inteira como a receberá o leitor, inclusive notas. Antes de consultar as fontes, localize onde perdeu o fio, confundiu uma voz ou deixou de sentir o efeito de uma pausa, piada ou repetição.
-2. Coteje o texto inteiro primeiro com o original e depois com o apoio. Confira cobertura, continuidade, termos, ambiguidade, registro, emoção, ritmo, gramática e pontuação. Com apenas a tradução, limite o parecer ao português e à coerência interna. Deixe em aberto todo cotejo indisponível.
+2. Reabra o original e coteje a unidade inteira. Só depois reabra e coteje todo o apoio usado. Em cada leitura, acompanhe os intervalos conferidos até o último bloco, inclusive passagens intactas e qualquer parte truncada na exibição. Não substitua o cotejo pela memória da sessão nem pela revisão das diferenças. Confira cobertura, continuidade, termos, ambiguidade, registro, emoção, ritmo, gramática e pontuação. Com apenas a tradução, limite o parecer ao português e à coerência interna. Deixe em aberto todo cotejo indisponível.
 3. Para cada emenda, indique o problema e compare as duas leituras na cena. Se mudar sujeito, negação, tempo, certeza ou perspectiva, exija evidência na fonte. Trocar “não disse que iria” por “disse que não iria” inventa uma recusa. Desfaça perdas e preserve soluções defensáveis quando o ganho for incerto. Registre dúvidas de sentido separadamente. Não há cota de emendas.
 4. Quem integra reabre e relê a cópia completa, inclusive as transições intactas. Confira falas, divisões, chamadas, notas e apresentação no formato entregue. Repita os verificadores aplicáveis e [revalide as etapas afetadas](fluxo.md#revalidar-uma-versão) antes de renovar qualquer conclusão. Uma dúvida material mantém a etapa aberta.
 
-No registro existente, indique versão, modalidade individual ou independente, escopo, locais e motivos das alterações relevantes ou manutenção integral, além de limitações. Se a leitura for interrompida, registre onde parou e mantenha a revisão pendente até completá-la. A leitura não cria aprovação. Respeite pedidos de tradução sem comentários.
+No registro existente, indique versão, modalidade individual ou independente, escopo, locais e motivos das alterações relevantes ou manutenção integral, além de limitações. Se houver interrupção, registre o último trecho verificado e a fonte. Retome o cotejo pela primeira lacuna após confirmar as versões. Reinicie uma leitura contínua interrompida. Se o texto mudar depois da conclusão, reabra a revisão. Para projetos v2, confira a [evidência da revisão final](registro-e-verificador.md#evidência-da-revisão-final). Em outros projetos, use a ficha local. Não encerre enquanto faltar uma conferência aplicável. A leitura não cria aprovação. Respeite pedidos de tradução sem comentários.
 
 ## Revisão individual ou em equipe
 
 Trabalhe individualmente por padrão. Depois da redação independente, fixe a versão que será conferida. Em capítulo longo, guarde unidade, edição, referências das fontes, versões ou hashes, limites das cenas e último trecho conferido. Mantenha o contexto anterior autorizado e a divisa entre cenas. Nunca envie o capítulo inteiro para resolver uma dúvida local se bastarem a passagem e a transição.
 
-Faça três leituras com perguntas distintas. Em trabalho individual, anote apenas dúvidas e emendas necessárias. Se a colaboração estiver autorizada e uma dúvida persistir, peça um segundo parecer sobre ela. Só divida em mais papéis quando o ganho de qualidade se repetir ou houver economia sem perda.
+Antes da revisão final, faça três leituras com perguntas distintas. Em trabalho individual, anote apenas dúvidas e emendas necessárias. Se a colaboração estiver autorizada e uma dúvida persistir, peça um segundo parecer sobre ela. Só divida em mais papéis quando o ganho de qualidade se repetir ou houver economia sem perda.
 
 | Leitura | Pergunta | Evidência útil |
 | --- | --- | --- |

@@ -79,7 +79,11 @@ As dez passagens organizam a leitura. Em caso de dúvida, consulte a [forma lite
 
 ## Revisão final obrigatória
 
-Antes de entregar cada unidade, conclua as dez passagens e faça a [revisão final obrigatória](docs/revisao.md#revisão-final-obrigatória) em uma cópia da redação finalizada. Em trechos avulsos, faça essa revisão depois das passagens pertinentes, dentro do recorte pedido. Leia primeiro todo o português sem interrupções. Depois confira a unidade inteira com o original e, em seguida, com o apoio disponível. Só altere o texto se identificar um problema e confirmar o ganho. Pode manter a redação integralmente. Reabra e releia o resultado, revalide o que mudou e registre o alcance nas etapas existentes. Trabalhe individualmente por padrão. Use outro revisor apenas com autorização.
+Conclua a décima passagem, preserve a redação resultante e registre esse ponto antes de iniciar a [revisão final](docs/revisao.md#revisão-final-obrigatória). Não funda as duas leituras. Leituras anteriores, lembranças da sessão, amostras e consultas pontuais não cumprem esta revisão. Com colaboração autorizada e disponível, prefira um revisor independente. Caso contrário, faça a sequência completa individualmente.
+
+Na cópia, leia primeiro todo o português, inclusive notas. Depois reabra e coteje integralmente o original, seguido do apoio utilizado, cada fonte em separado. Aceite apenas melhorias demonstráveis. Reabra e releia toda a entrega mesmo se nada mudou. Confira estrutura, falas, notas e demais elementos aplicáveis. Em caso de lacuna ou interrupção, mantenha a revisão aberta. Exija [evidências vinculadas à versão](docs/registro-e-verificador.md#evidência-da-revisão-final) antes de encerrar.
+
+Em trecho avulso, faça o mesmo dentro do recorte após as passagens pertinentes. Preserve a cópia e controle a sequência em memória. Volte ao texto fornecido para cada cotejo. Respeite a entrega só da tradução.
 
 ## Registrar e entregar
 

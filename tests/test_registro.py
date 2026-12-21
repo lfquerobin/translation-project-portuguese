@@ -44,6 +44,13 @@ def projeto_revisado(pasta):
         "notas": {"estado": "inaplicavel", "hash_texto": hash_texto, "motivo": "Sem notas."},
         "historico": historico,
     }
+    (pasta / "decima.txt").write_bytes(arquivo.read_bytes())
+    unidade["revisao_final"] = dict(
+        estado="concluida", data="2026-11-24", modalidade="individual",
+        arquivo_anterior="decima.txt", hash_anterior=hash_texto, hash_texto=hash_texto, alteracoes=0,
+        etapas=["decima_concluida", "leitura_traducao", "cotejo_intermediaria", "decisao",
+                "releitura_final", "verificacao"],
+        eventos={e["etapa"]: e["id"] for e in historico}, evidencias=["Mantido o período único sem falas."])
     return dict(vazio(), unidades=[unidade]), arquivo, intermediaria
 
 
@@ -97,6 +104,7 @@ class RegistroTest(unittest.TestCase):
                 arquivo.write_bytes(b"\xef\xbb\xbf" + arquivo.read_bytes())
                 segmento["hash_observado"] = segmento["hash_texto"]
                 segmento["hash_texto"] = sha256_arquivo(arquivo)
+                u["revisao_final"].update(hash_texto=segmento["hash_texto"], alteracoes=1)
                 for etapa in [*u["historico"], u["imagens"], u["notas"], u["cobertura"]]:
                     etapa["hash_texto"] = segmento["hash_texto"]
             if i in (1, 2):
@@ -222,6 +230,7 @@ class RegistroTest(unittest.TestCase):
         self.assertEqual(migrar(dados, self.raiz), (original, []))
         self.assertEqual(dados, original)
         u["historico"].append(dict(u["historico"][-1], id="nova", hash_texto=sha256_arquivo(arquivo)))
+        u["revisao_final"]["eventos"]["falantes"] = "nova"
         for tipo in ("imagens", "notas"):
             self.assertEqual(calcular_status(dados, self.raiz)["unidades"][0]["estado"], "em_trabalho")
             u[tipo] = dict(u[tipo], hash_texto=sha256_arquivo(arquivo), historico=[u[tipo]])
@@ -262,7 +271,8 @@ class RegistroTest(unittest.TestCase):
 
         u["fontes"]["original"]["referencia"] = "B"
         self.assertEqual(atual()["revisoes"]["fidelidade_original"]["estado"], "desatualizada")
-        self.assertEqual(atual()["estado"], "revisada_edicao_trabalho")
+        self.assertEqual(atual()["estado"], "em_trabalho")
+        self.assertEqual(atual()["revisao_final"], "desatualizada")
         u["fontes"]["original"]["referencia"] = "A"
         fonte.unlink()
         self.assertEqual(atual()["revisoes"]["fidelidade_original"]["estado"], "concluida")

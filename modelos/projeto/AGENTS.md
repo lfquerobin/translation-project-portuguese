@@ -2,6 +2,8 @@
 
 Abra e leia o [guia editorial do Projeto de Tradução](https://github.com/lfquerobin/translation-project-portuguese/blob/main/AGENTS.md) antes de iniciar uma tradução ou revisão. Consulte também as fontes e os registros deste repositório.
 
+Depois da décima passagem, preserve a redação e faça uma revisão final separada, mesmo sem emendas. Releia a tradução, reabra e coteje cada fonte integralmente na ordem original e apoio, releia o resultado e confira o formato. Registre a versão e as evidências antes de encerrar.
+
 ## Convenções locais
 
 | Item | Decisão da obra |

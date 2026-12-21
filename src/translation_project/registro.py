@@ -5,6 +5,7 @@ from datetime import date
 from hashlib import sha256
 from pathlib import Path
 import re
+import unicodedata
 
 from .arquivos import hashes_arquivo, json_texto, ler_json
 from .epub import caminho_registro, chave_portavel
@@ -100,6 +101,82 @@ def _validar_revisao(evento, unidade):
             validar_hash(fonte["hash"], f"{campo}.fonte.hash")
 
 
+def _sequencia_final(papeis):
+    return ["decima_concluida", "leitura_traducao", *("cotejo_" + p for p in papeis),
+            "decisao", "releitura_final", "verificacao"]
+
+
+_GENERICOS = frozenset("""
+    ok done checked reviewed complete completed yes all good no issues verified
+    tudo certo feito feita conferido conferida conferi concluído concluída sim revisado
+    revisada verificado verificada sem erros pendências todo tbd revisão revisao final
+    completa concluida concluido aprovado aprovada li lido lida leitura releitura tradução
+    traducao integral alterações alteracoes nenhuma mudança mudanca concluídos problemas
+    review changes unchanged read reading reread passed
+""".split())
+
+
+def _validar_final(raiz, unidade):
+    campo = unidade["id"] + ".revisao_final"
+    final = objeto(unidade["revisao_final"], campo)
+    estado = final.get("estado")
+    if estado in ("parcial", "interrompida"):
+        texto(final.get("motivo"), campo + ".motivo")
+        return
+    if estado == "pendente":
+        return
+    campos = {"estado", "data", "modalidade", "arquivo_anterior", "hash_anterior", "hash_texto",
+              "alteracoes", "etapas", "eventos", "evidencias"}
+    if estado != "concluida" or set(final) != campos:
+        raise ValueError(f"Estado ou campos inválidos em {campo}.")
+    validar_data(final["data"], campo + ".data")
+    if final["modalidade"] not in ("individual", "independente"):
+        raise ValueError(f"Modalidade inválida em {campo}.")
+    nome = texto(final["arquivo_anterior"], campo + ".arquivo_anterior")
+    anterior = caminho_registro(raiz, nome)
+    destino = caminho_registro(raiz, unidade["arquivo"])
+    if (chave_portavel(nome) == chave_portavel(unidade["arquivo"])
+            or anterior.is_file() and destino.is_file() and anterior.samefile(destino)):
+        raise ValueError(f"Preserve uma cópia distinta em {campo}.")
+    for chave in ("hash_anterior", "hash_texto"):
+        validar_hash(final[chave], campo + "." + chave)
+    n = final["alteracoes"]
+    if type(n) is not int or n < 0 or (n == 0) != (final["hash_anterior"] == final["hash_texto"]):
+        raise ValueError(f"Alterações incompatíveis com as versões em {campo}.")
+    if final["etapas"] not in [_sequencia_final(p) for p in (PAPEIS, PAPEIS[:1], PAPEIS[1:])]:
+        raise ValueError(f"Sequência incompleta ou fora de ordem em {campo}.")
+    for etapa, identificador in objeto(final["eventos"], campo + ".eventos").items():
+        if etapa not in ETAPAS:
+            raise ValueError(f"Etapa desconhecida em {campo}.")
+        texto(identificador, campo + ".eventos." + etapa)
+    _evidencias(final["evidencias"], campo)
+    for linha in final["evidencias"]:
+        normal = unicodedata.normalize("NFC", linha.casefold())
+        sem_refs = re.sub(r"https?://\S+|\b[0-9a-f]{64}\b|\bsha-?256\b", "", normal)
+        if not any(p not in _GENERICOS and not p.isdecimal() for p in re.findall(r"[^\W_]+", sem_refs)):
+            raise ValueError(f"Registre evidência específica em {campo}.")
+
+
+def _estado_final(raiz, unidade, eventos, revisoes, hash_texto):
+    final = unidade.get("revisao_final", {"estado": "pendente"})
+    if final["estado"] != "concluida":
+        return final["estado"]
+    papeis = [p for p in PAPEIS if unidade["fontes"].get(p) is not None]
+    exigidas = {"naturalidade", "formato", "falantes", *("fidelidade_" + p for p in papeis)}
+    copia = caminho_registro(raiz, final["arquivo_anterior"])
+    if (final["hash_texto"] != hash_texto or final["etapas"] != _sequencia_final(papeis)
+            or set(final["eventos"]) != exigidas
+            or hashes_arquivo(copia, texto=True)[0] != final["hash_anterior"]):
+        return "desatualizada"
+    for etapa, identificador in final["eventos"].items():
+        estado = revisoes[etapa]["estado"]
+        if (identificador != revisoes[etapa]["evento"]
+                or (estado != "concluida" and not (etapa == "falantes" and estado == "inaplicavel"))
+                or (eventos[etapa].get("data") or "") > final["data"]):
+            return "desatualizada"
+    return "concluida"
+
+
 def validar_registro(dados, raiz):
     objeto(dados, "projeto")
     if type(dados.get("schema")) is not int or dados["schema"] != 2:
@@ -156,6 +233,8 @@ def validar_registro(dados, raiz):
                 if inspecao.get("hash_texto") is not None:
                     validar_hash(inspecao["hash_texto"], f"{id_unidade}.{tipo}.hash_texto")
                 texto(inspecao.get("motivo"), f"{id_unidade}.{tipo}.motivo")
+        if "revisao_final" in unidade:
+            _validar_final(raiz, unidade)
         for evento in indice_unico(unidade.get("historico"), f"{id_unidade}.historico").values():
             _validar_revisao(evento, id_unidade)
     for id_ocorrencia, ocorrencia in ocorrencias.items():
@@ -256,7 +335,7 @@ def _concluida(unidade, cobertura, bloqueios, revisoes, inspecoes):
     )
 
 
-def estado_unidade(raiz, unidade, bloqueios, *, hashes=None, cache=None):
+def _estado_unidade(raiz, unidade, bloqueios, *, hashes, cache, projecao):
     cache = {} if cache is None else cache
     id_unidade, arquivo = unidade["id"], unidade["arquivo"]
     caminho = caminho_registro(raiz, arquivo)
@@ -288,14 +367,22 @@ def estado_unidade(raiz, unidade, bloqueios, *, hashes=None, cache=None):
             motivos[tipo] = motivo
             estado = "desatualizada"
         inspecoes[tipo] = estado
-    revisada = _concluida(unidade, cobertura, bloqueios, revisoes, inspecoes)
+    final = None if projecao else _estado_final(raiz, unidade, eventos, revisoes, hashes[0])
+    revisada = final in (None, "concluida") and _concluida(unidade, cobertura, bloqueios, revisoes, inspecoes)
     return {
         "id": id_unidade, "arquivo": arquivo, "ordem": unidade["ordem"], "volume": unidade.get("volume"),
         "hash_texto": hashes[0], "cobertura": cobertura, "edicao_trabalho": trabalho,
         "revisoes": revisoes, "inspecoes": inspecoes, "bloqueios": bloqueios,
         **({"motivos_desatualizacao": motivos} if motivos else {}),
+        **({"revisao_final": final} if final else {}),
         "estado": "revisada_edicao_trabalho" if revisada else "em_trabalho",
     }
+
+
+def estado_unidade(raiz, unidade, bloqueios, *, hashes=None, cache=None):
+    if "revisao_final" in unidade:
+        _validar_final(raiz, unidade)
+    return _estado_unidade(raiz, unidade, bloqueios, hashes=hashes, cache=cache, projecao=False)
 
 
 def _retomadas(raiz, dados, unidades, linhas, hashes, avaliar):
@@ -344,6 +431,8 @@ def _retomadas(raiz, dados, unidades, linhas, hashes, avaliar):
                 if registro["estado"] != "concluida" or _motivo_desatualizacao(registro, hashes[origem]):
                     return False
                 inspecoes[tipo] = "concluida"
+        if linha.get("revisao_final", "concluida") != "concluida":
+            return False
         if not _concluida(unidade, linha["cobertura"], linha["bloqueios"], linha["revisoes"], inspecoes):
             return False
         for chave in (origem, destino):
@@ -381,6 +470,8 @@ def _retomadas(raiz, dados, unidades, linhas, hashes, avaliar):
                     continue
                 if etapa != "formato" and revisao["estado"] in {"concluida", "parcial", "inaplicavel"}:
                     revisao.update(estado="desatualizada", motivo="Reavalie a origem de uma retomada narrativa.")
+            if linha.get("revisao_final") == "concluida":
+                linha["revisao_final"] = "desatualizada"
             linha["estado"] = "em_trabalho"
             break
 
@@ -396,10 +487,25 @@ def calcular_status(dados, raiz, unidade=None):
     selecionadas = [unidades[unidade]] if unidade else sorted(unidades.values(), key=lambda u: u["ordem"])
     hashes, cache = {}, {}
 
+    # O adaptador externo projeta capítulos legados sem gravar um cadastro v2.
+    # Nunca dispense a conferência por uma chave do JSON nativo.
+    projecao = False
+    if (dados.get("schema_local") == 1 and unidades and not dados.get("volumes")
+            and all("revisao_final" not in u and isinstance(u.get("revisoes"), dict)
+                    and isinstance(u.get("fontes_locais"), dict) for u in unidades.values())):
+        arquivo = caminho_registro(raiz, "projeto.json")
+        # O adaptador também pode receber a obra v1 inteiramente em memória.
+        projecao = not arquivo.exists()
+        if arquivo.is_file():
+            local = ler_json(arquivo)
+            projecao = (local.get("schema") == dados["schema_local"]
+                        and "unidades" not in local and isinstance(local.get("capitulos"), list)
+                        and [c["id"] for c in local["capitulos"]] == list(unidades))
+
     def avaliar(u):
         uid = u["id"]
         hashes[uid] = hashes_arquivo(caminho_registro(raiz, u["arquivo"]), texto=True)
-        return estado_unidade(raiz, u, bloqueios.get(uid, []), hashes=hashes[uid], cache=cache)
+        return _estado_unidade(raiz, u, bloqueios.get(uid, []), hashes=hashes[uid], cache=cache, projecao=projecao)
 
     estados = [avaliar(u) for u in selecionadas]
     _retomadas(raiz, dados, unidades, {u["id"]: u for u in estados}, hashes, avaliar)

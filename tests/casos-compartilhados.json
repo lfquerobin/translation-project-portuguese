@@ -101,7 +101,7 @@
         "fonte.txt": "The room seemed empty.\n"
       },
       "esperado": {
-        "estado": "revisada_edicao_trabalho",
+        "estado": "em_trabalho",
         "original": "pendente",
         "intermediaria": "concluida"
       }
@@ -113,7 +113,7 @@
         "fonte.txt": "The room seemed empty.\n"
       },
       "esperado": {
-        "estado": "revisada_edicao_trabalho",
+        "estado": "em_trabalho",
         "original": "pendente",
         "intermediaria": "concluida"
       }

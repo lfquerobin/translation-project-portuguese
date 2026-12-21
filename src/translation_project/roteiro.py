@@ -112,6 +112,8 @@ def documentado(registro):
 def pendentes(estado):
     etapas = {k: v["estado"] for k, v in estado["revisoes"].items()}
     etapas.update(estado["inspecoes"], cobertura=estado["cobertura"])
+    if "revisao_final" in estado:
+        etapas["revisao_final"] = estado["revisao_final"]
     abertas = [k for k, v in etapas.items() if v not in ("concluida", "inaplicavel", "integral")]
     return list(dict.fromkeys(abertas + estado["lacunas_evidencias"] + estado.get("etapas_locais_abertas", [])))
 

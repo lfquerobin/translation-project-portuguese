@@ -20,6 +20,50 @@ O esquema permite campos locais inclusive em objetos aninhados. As convenções 
 
 Use JSON Schema Draft 2020-12 com verificação de formatos para conferir datas. Para testar o contrato, instale o extra `validacao` e rode `python -B -X utf8 -m unittest discover -s tests -p test_contrato_v2.py -v`. Sem `jsonschema`, a suíte pula esses testes. Use o [verificador](#verificador) para conferir referências, arquivos e vigência das evidências. A avaliação editorial exige leitura.
 
+### Evidência da revisão final
+
+No projeto v2, use `revisao_final` na unidade. Os cinco tipos de evento de `historico` permanecem. Um registro antigo sem o campo continua legível e a revisão final aparece como `pendente`. Preserve as evidências anteriores. Não atribua a revisão retroativamente. Para encerrar, faça a leitura e registre o que de fato conferiu. A projeção histórica de obras com cadastro próprio continua sob as regras do adaptador da obra.
+
+1. Conclua a décima passagem. Preserve uma cópia privada **distinta** dentro da raiz do projeto, fora do material de entrega. Registre caminho relativo, versão e término da passagem antes de iniciar a nova leitura. Deixe a revisão `pendente`. Para retomar após pausa ou conferência parcial, use `{"estado":"interrompida","motivo":"Apoio até o bloco 19, falta do 20 ao fim."}` ou `parcial` com motivo. Guarde o ponto de retomada e as versões.
+2. Execute a [revisão separada](revisao.md#revisão-final-obrigatória) na ordem de `etapas`. Registre apenas atos realizados. Com uma só fonte cadastrada, omita o cotejo da fonte ausente e sua chave de fidelidade em `eventos`. Uma fonte cadastrada e inacessível mantém a revisão aberta. Não apague a fonte para obter o encerramento.
+3. Vincule os últimos IDs de eventos vigentes de fidelidade das fontes cadastradas, naturalidade, falantes e formato. Inclua falantes mesmo quando inaplicável com justificativa. Use a data da revisão, nunca anterior aos eventos referidos. Uma substituição de evento exige reconferência. Cobertura, inspeções, bloqueios e composição do volume continuam independentes.
+4. Registre os dois SHA-256 com CRLF normalizado para LF e o número de emendas mantidas. Zero exige hashes iguais. Descreva o trecho, o efeito e o motivo da decisão em `evidencias`, inclusive ao manter a redação. “OK” não basta. Confira o status depois de salvar. A falta da cópia, uma troca de versão ou evidência vencida impede o encerramento. O verificador testa a coerência documental. Só a leitura permite confirmar o conteúdo.
+
+Exemplo sintético de `revisao_final` sem emendas. Use os arquivos, IDs e hashes da unidade real.
+
+```json
+{
+  "estado": "concluida",
+  "data": "2026-12-01",
+  "modalidade": "individual",
+  "arquivo_anterior": "decima.txt",
+  "hash_anterior": "8eff0ff5caad3bd954cc5caff7fd02ba35d9d1a9bb981449d2d07f9e9f0b64f9",
+  "hash_texto": "8eff0ff5caad3bd954cc5caff7fd02ba35d9d1a9bb981449d2d07f9e9f0b64f9",
+  "alteracoes": 0,
+  "etapas": [
+    "decima_concluida",
+    "leitura_traducao",
+    "cotejo_original",
+    "cotejo_intermediaria",
+    "decisao",
+    "releitura_final",
+    "verificacao"
+  ],
+  "eventos": {
+    "fidelidade_original": "O2",
+    "fidelidade_intermediaria": "I",
+    "falantes": "F",
+    "naturalidade": "N",
+    "formato": "A"
+  },
+  "evidencias": [
+    "Conservei a condição no pedido de volta para manter aberta a possibilidade de recusa."
+  ]
+}
+```
+
+Em um trecho avulso sem cadastro, controle os mesmos passos em memória e preserve o formato de entrega solicitado. Não crie arquivos só para essa conferência.
+
 ### Exemplo legado v1
 
 Em obras que ainda usam o esquema v1, o cadastro inicial pode ter esta forma.
@@ -64,7 +108,7 @@ Use `cobertura` para registrar se a unidade tem tradução integral ou parcial e
 - A unidade mantém um ID ao ser renomeada. Registre `ordem`, `tipo`, `fontes`, `edicao_trabalho` como o papel `original` ou `intermediaria`, e o histórico em ordem de inclusão. Campos desconhecidos permanecem `null` ou ausentes. Use a referência da edição de trabalho também nas evidências de naturalidade, falantes e formato para detectar mudanças nessa edição.
 - Um evento de revisão tem `id`, `etapa` e `estado`. Revisões concluídas exigem `data`, `escopo: "integral"`, `hash_texto` e `evidencias`. Revisões parciais também exigem data, hash e evidências. Em `escopo`, use uma lista não vazia de intervalos descritos em texto. Registre o responsável quando conhecido. A revisão de formato usa `arquivo_conferido`. Use `motivo` ao registrar uma etapa inaplicável.
 - O objeto `fonte` da revisão informa `papel`, `referencia`, `edicao` e o SHA-256 dos bytes da fonte local ou captura, quando existente. Sem captura, o estado deriva do registro editorial e da referência declarada. Uma URL não comprova a permanência do conteúdo remoto. O cálculo de status é local.
-- `cobertura` integral e inspeções `imagens` ou `notas` concluídas usam `hash_texto`. Registre `motivo` e `hash_texto` ao dispensar falantes, imagens ou notas. Uma unidade revisada exige cotejo integral com a edição de trabalho, releitura, formato, falantes quando aplicável e ausência de dúvida bloqueante. O cotejo original continua visível mesmo quando a edição de trabalho é outra.
+- `cobertura` integral e inspeções `imagens` ou `notas` concluídas usam `hash_texto`. Registre `motivo` e `hash_texto` ao dispensar falantes, imagens ou notas. Uma unidade v2 revisada exige cotejo integral com as fontes cadastradas, revisão final vigente, formato, falantes quando aplicável e ausência de dúvida bloqueante. O cotejo original continua visível mesmo quando a edição de trabalho é outra.
 - Se a obra usar volumes, registre cada ID em `volumes` e associe as unidades. Liste os arquivos de conjunto, como sumário e inventário, em `arquivos_conjunto`. Após conferir o conjunto, registre a data, as evidências e o `hash_conjunto` exibido pelo status no objeto `conjunto`, sob a chave `hash`.
 
 Para obter `hash_texto`, use `status --json`. O cálculo do SHA-256 substitui apenas CRLF por LF e conserva todos os demais bytes. A comparação aceita também o hash anterior em CRLF ou o dos bytes exatos. Arquivos binários continuam sujeitos à comparação byte a byte. Mudanças de texto invalidam conservadoramente as revisões associadas. Renomear preserva os hashes de texto e exige reconferir o formato. O estado deriva da evidência mais recente de cada etapa. A restauração dos mesmos bytes pode restabelecer a vigência enquanto não houver uma invalidação explícita registrada.
