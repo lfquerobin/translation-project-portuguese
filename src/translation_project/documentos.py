@@ -31,8 +31,17 @@ def read(path):
 
 
 def decode(data):
-    check(len(data) <= 16 << 20 and b"\0" not in data, "Esperado texto UTF-8 de até 16 MiB")
-    return data.decode("utf-8")
+    check(len(data) <= 16 << 20, "Texto acima de 16 MiB")
+    offset = data.find(b"\0")
+    if offset < 0:
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError as error:
+            offset = error.start
+    line = 1 + data.count(b"\n", 0, offset) + data.count(b"\r", 0, offset) - data.count(b"\r\n", 0, offset)
+    raise ValueError(
+        f"Texto utf-8 inválido ou com NUL no byte {offset}, linha {line}. "
+        "Confira a codificação de origem e exporte uma cópia em UTF-8.")
 
 
 TIME = r"(?:(?:\d{2,}):)?[0-5]\d:[0-5]\d(?:[.,]\d{3})?"
@@ -51,7 +60,9 @@ def lines(text, kind, add):
     timing = None
     payload = False
     block = []
-    for match in re.finditer(r"([^\r\n]*)(?:\r\n?|\n|$)", text):
+    cue = 0
+    matches = re.finditer(r"([^\r\n]*)(?:\r\n?|\n|$)", text)
+    for number, match in enumerate(matches, 1):
         value = match[1]
         start = match.start()
         if start == 0 and value.startswith("\ufeff"):
@@ -61,17 +72,21 @@ def lines(text, kind, add):
             add(start, match.end(1), value)
         elif not value.strip():
             if timing is not None:
-                check(payload, "Legenda vazia")
+                check(payload, f"Legenda vazia no bloco {cue}, linha {timing_line}")
             elif block:
                 check(kind == ".vtt" and block[0].split()[0] in {"WEBVTT", "NOTE", "STYLE", "REGION"},
-                      "Bloco de legenda sem tempo")
+                      f"Bloco de legenda sem tempo (bloco {cue + 1}, linha {number - len(block)})")
             timing = None
             block.clear()
         elif "-->" in value:
+            cue += 1
+            timing_line = number
+            position = f"bloco {cue}, linha {number}"
+            check(timing is None, f"Falta separador antes da legenda ({position}). Insira uma linha vazia.")
             times = TIMING.fullmatch(value.strip())
-            check(timing is None and len(block) <= 1 and value.count("-->") == 1
+            check(len(block) <= 1 and value.count("-->") == 1
                   and times and milliseconds(times[1]) < milliseconds(times[2]),
-                  "Tempo de legenda inválido ou separador ausente")
+                  f"Tempo de legenda inválido ou separador ausente ({position})")
             timing = value
             payload = False
         elif timing is not None:
@@ -137,16 +152,38 @@ def xml_parts(data, kind, add):
     parser = expat.ParserCreate(namespace_separator="|")
     stack = []
     pending = []
+    gap = []
+    space_budget = 16 << 20
+    office = kind in {".docx", ".pptx", ".odt"}
+    breaks = {WORD + "|tab": "\t", WORD + "|br": "\n", WORD + "|cr": "\n",
+              DRAW + "|br": "\n", ODF + "|tab": "\t", ODF + "|line-break": "\n"}
     start = 0
 
     def flush(*args):
         if pending:
-            add(start, parser.CurrentByteIndex, "".join(pending))
+            value = "".join(pending)
+            if office and not value.strip():
+                gap.append(value)
+            else:
+                add(start, parser.CurrentByteIndex, value, separator="".join(gap))
+                gap.clear()
             pending.clear()
 
     def push(name, attrs):
+        nonlocal space_budget
         check(len(stack) < 256, "XML profundo demais")
         flush()
+        if office:
+            if name in {WORD + "|p", DRAW + "|p", ODF + "|p", ODF + "|h"}:
+                gap.clear()
+            elif name in breaks:
+                gap.append(breaks[name])
+            elif kind == ".odt" and name == ODF + "|s":
+                count = attrs.get(ODF + "|c", "1")
+                check(re.fullmatch(r"[0-9]{1,8}", count) and 0 < int(count) <= space_budget,
+                      "Quantidade de espaços ODT inválida ou excessiva")
+                space_budget -= int(count)
+                gap.append(" " * int(count))
         stack.append(name)
 
     def pop(name):
@@ -247,18 +284,21 @@ class Structure:
 def scan(data, kind):
     check(kind in PLAIN | WEB | PACK, "Formato de documento sem suporte")
     segments = []
+    separators = []
     structure = Structure()
 
     def parse(name, raw):
         positions = []
 
-        def add(begin, end, value, timing=None):
+        def add(begin, end, value, timing=None, *, separator=""):
             if value.strip():
                 check(len(segments) < 100000, "Excesso de segmentos")
                 positions.append((begin, end, len(segments)))
                 segments.append(dict(id=len(segments)+1, part=name, source=value, target=None))
                 if timing is not None:
                     segments[-1]["timing"] = timing
+                if separator:
+                    separators.append(dict(before=len(segments), text=separator))
 
         if kind in PACK or kind == ".xhtml":
             xml_parts(raw, kind, add)
@@ -285,8 +325,11 @@ def scan(data, kind):
     else:
         parse("", data)
     check(segments, "Nenhum texto legível")
-    return dict(format=kind, sha256=sha256(data).hexdigest(), segments=segments,
+    plan = dict(format=kind, sha256=sha256(data).hexdigest(), segments=segments,
                 structure=structure.digest.hexdigest())
+    if separators:
+        plan["separators"] = separators
+    return plan
 
 def extrair(caminho):
     if caminho.suffix.lower() == ".pdf":

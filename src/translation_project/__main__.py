@@ -94,9 +94,18 @@ def _documento(args):
     from .documentos import extrair
     import json
 
-    dados = extrair(args.arquivo)
+    if args.codificacao or args.copia_utf8:
+        from .auditoria import convert
+        if not (args.codificacao and args.copia_utf8) or args.comparar or args.auditar:
+            raise ValueError("Combine --codificacao e --copia-utf8 sem outras opções de documento")
+        dados = convert(args.arquivo, args.copia_utf8, args.codificacao)
+    elif args.comparar or args.auditar:
+        from .auditoria import audit
+        dados = audit(args.arquivo, args.comparar)
+    else:
+        dados = extrair(args.arquivo)
     print(json.dumps(dados, ensure_ascii=True, indent=2))
-    return 0
+    return 0 if dados.get("ok", True) else 1
 
 
 def _importar(args):
@@ -300,6 +309,10 @@ def main(argv=None):
         comando.set_defaults(executar=_copia)
     documento = comandos.add_parser("documento", help="lê os segmentos da fonte em JSON")
     documento.add_argument("arquivo", type=Path)
+    documento.add_argument("--auditar", action="store_true", help="lista recursos e sinais de revisão")
+    documento.add_argument("--comparar", type=Path, help="confere uma cópia traduzida")
+    documento.add_argument("--codificacao", help="codificação confirmada pelo leitor")
+    documento.add_argument("--copia-utf8", type=Path, help="novo arquivo de texto UTF-8")
     documento.set_defaults(executar=_documento)
     importar = comandos.add_parser("importar", help="propõe ou prepara uma edição EPUB")
     _argumentos_importar(importar, projeto_obrigatorio=True)
