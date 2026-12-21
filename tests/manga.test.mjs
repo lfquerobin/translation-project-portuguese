@@ -66,3 +66,53 @@ test('gira e recusa estouro, colisões e fontes ausentes',t=>{
   run('collision',false);
   assert.equal(existsSync(join(cwd,'collision/localized.cbz')),false);
 });
+
+test('localiza somente pixels da tinta selecionada e das letras novas', async t=>{
+  const {cwd,page,run}=fixture(t);
+  const ink=[{seeds:[[92,110]],limit:800,grow:0}];
+  const parts=[{text:'V',path:'M 65 180 L 100 220 L 135 180',stroke:7,outline:3}];
+  const effect={area:[10,10,180,245],ink,parts};
+  page.regions=[{role:'effect',text:'V',effect}];
+  run('effect');
+  const file=name=>readFileSync(join(cwd,'effect',name));
+  const report=JSON.parse(file('layout.json'))[0].report[0];
+  assert.equal(report.erased,800);
+  assert.ok(report.printed>0);
+  assert.match(file('0001.svg').toString(),/<path d="M 65/);
+  const ctx=createCanvas(200,280).getContext('2d');
+  const pixels=async name=>{
+    ctx.clearRect(0,0,200,280);
+    ctx.drawImage(await loadImage(file(name)),0,0);
+    return ctx.getImageData(0,0,200,280).data;
+  };
+  const result=await pixels('0001.png'), mask=await pixels('0001.effects.png');
+  assert.equal(result[(110*200+92)*4],255);
+  assert.equal(result[(219*200+100)*4],0);
+  assert.equal(mask[(110*200+92)*4+3],255);
+  assert.equal(mask[(120*200+56)*4+3],0);
+  const zip=await Zip.loadAsync(file('localized.cbz'));
+  assert.deepEqual(Object.keys(zip.files),['0001.png']);
+  effect.protect=[[95,105,10,20]];run('protected',false);
+  delete effect.protect;
+  ink[0].limit=700;run('limit',false);
+  ink[0].limit=800;effect.area=[10,10,180,150];run('bounds',false);
+  effect.area=[10,10,180,245];parts[0].text='R';run('wrong',false);
+  parts[0].text='V';page.regions.push(page.regions[0]);run('overlap',false);
+});
+
+test('restaura com fundo, amostra de textura e fonte instalada',t=>{
+  const {cwd,page,run}=fixture(t);
+  const {GlobalFonts}=require('@napi-rs/canvas');
+  const font=GlobalFonts.families[0].family;
+  const part={text:'BUM',font,frame:[49,161,100,52],angle:-8};
+  const effect={area:[20,20,160,240],ink:[{seeds:[[95,115]],limit:900,plate:true}],
+    parts:[part],patches:[{box:[80,95,40,50],tile:[30,30,12,12]}]};
+  page.regions=[{role:'effect',text:'BUM',effect}];
+  run('missing',false);
+  page.plate='page.png';
+  run('restored');
+  assert.match(readFileSync(join(cwd,'restored/0001.svg'),'utf8'),/rotate\(-8\)/);
+  effect.ink[0]={seeds:[[95,115]],limit:900,sample:[40,0]};
+  delete effect.patches;
+  run('offset');
+});

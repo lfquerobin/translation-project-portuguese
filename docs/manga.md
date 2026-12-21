@@ -12,7 +12,7 @@ Siga os [dois modos de tradução](imagens.md). Defina unidade e sentido de leit
 
 ## Preparar a página
 
-Use [manga.mjs](../tools/manga.mjs) com Node.js 18 ou superior. Em uma pasta separada com uma cópia do script, instale as dependências se autorizado. O compositor simples de imagens continua disponível sem esses pacotes.
+Use [manga.mjs](../tools/manga.mjs) com Node.js 18 ou superior. Em uma pasta separada com cópias de manga.mjs e effects.mjs, instale as dependências se autorizado. O compositor simples de imagens continua disponível sem esses pacotes.
 
 ```powershell
 npm install --no-save --package-lock=false "@napi-rs/canvas@0.1.100" jszip@3.10.1
@@ -47,3 +47,24 @@ Se houver colisão ou estouro, corrija a ficha e repita em nova pasta. Considere
 No modo original, entregue `original.html`. No localizado, use os PNGs numerados, os SVGs editáveis ou `localized.cbz`. Para ambos, entregue as duas versões. Abra `compare.html` junto dos PNGs e confira em `layout.json` as fontes efetivas, quebras e regiões preservadas. O compositor compara os pixels com a página decodificada e interrompe a montagem se detectar mudanças fora das caixas e máscaras. Danos dentro delas exigem inspeção visual. Mantenha as provas internas separadas da entrega.
 
 Inspecione em tamanho de leitura e escala real. Confira acentos, palavras isoladas, pontuação, sobreposições, menores tamanhos, consistência entre páginas, contornos e desenho fora das máscaras. O SVG depende das fontes instaladas no leitor. O PNG fixa a aparência. Registre separadamente efeitos preservados e localização completa.
+
+## Onomatopeias na arte
+
+Mantenha [effects.mjs](../tools/effects.mjs) ao lado de manga.mjs. Leia o quadro todo antes de separar os caracteres. Identifique o que produz o som ou se a escrita indica movimento, pausa ou reação. Traduza o efeito pelo ritmo e pela intensidade no contexto. Confira repetições uma a uma. Preserve a posição, o peso, a inclinação, o afilamento das pontas, o contorno e a progressão do tamanho. Mantenha a mesma leitura na legenda e na camada localizada.
+
+Na ficha, substitua `keep` por `effect`. As coordenadas abaixo são ilustrativas. Escolha os pontos na página real em resolução integral.
+
+```json
+{"source":"ドン","text":"BUM","role":"effect","effect":{
+  "area":[10,10,280,200],
+  "ink":[{"seeds":[[50,90],[80,75]],"limit":6500,"grow":1}],
+  "parts":[{"text":"BUM","font":"Impact","frame":[55,70,170,75],"angle":-12,"outline":3}]
+}}
+```
+
+1. Defina `area` em pixels da página para limitar a edição. O retângulo não apaga o desenho. Em cada grupo de `ink`, escolha em `seeds` um ponto [x,y] por traço escuro desconectado. `limit` limita o total de pixels conectados antes da expansão. `threshold` usa brilho de 0 a 255, com padrão 147. `grow` expande a seleção de 0 a 12 pixels. Confira ampliado antes de aumentar esses valores. Rejeite qualquer vazamento para o desenho.
+2. Use `fill` em cor uniforme, branca por padrão. Para textura repetida, use `sample` com [dx,dy] para copiar da página intacta. Para fundo restaurado à parte, indique em `plate` na página o caminho da imagem de mesmas dimensões e no grupo use `plate: true`. Só os pixels selecionados são copiados. Se o traço se fundir ao desenho e não houver separação segura, mantenha a tradução adjacente e registre a pendência.
+   - Use uma única origem de cor por grupo de tinta. Para corrigir trechos específicos, use `patches` dentro de `effect`. Por exemplo, `"patches":[{"box":[40,70,36,40],"tile":[12,14,12,12]}]` repete uma amostra intacta de 12 × 12 pixels apenas na seleção que cruza a caixa. Use `fill` no lugar de `tile` para uma cor lisa. Confira a continuidade da retícula.
+   - Em `effect.protect`, liste retângulos em pixels que esse efeito não pode tocar, como olhos e bordas de quadros. Uma interseção interrompe a montagem.
+3. A concatenação dos textos em `parts` deve reproduzir `text`. Escolha `font` instalada e `frame` [esquerda,topo,largura,altura] antes da rotação `angle` em graus. Para letras desenhadas à mão, use `path` em pixels absolutos com comandos M, L, Q, C e Z. Use `stroke` em pixels para traços abertos ou omita para formas preenchidas. `fill`, `edge` e `outline` controlam a tinta, a cor e a largura do contorno. Confira o texto de cada desenho, inclusive a pontuação.
+4. Compare o original, o fundo limpo incorporado ao SVG e o PNG. Confira retículas, linhas, sobreposições, resíduos de caracteres e legibilidade. Verifique em `layout.json` a contagem dos pixels selecionados e impressos por efeito. Cada página com efeitos ganha uma prova transparente `NNNN.effects.png`. Vermelho indica a remoção, azul a nova inscrição e violeta a sobreposição. Essa prova fica fora do CBZ. A contagem não certifica a reconstrução da arte oculta. Reabra o CBZ e confira a sequência. Mantenha notas de restauração fora da leitura.

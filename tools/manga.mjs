@@ -211,6 +211,7 @@ async function compose(page,book,base) {
     check(r.keep===undefined || typeof r.keep==='boolean','Região inválida');
     captions.push('<li>'+text+'</li>');
     if (r.keep) { report.push({index:i+1,keep:true,text:r.text}); continue; }
+    if(r.effect) continue;
     rect(r.box,W,H);
     const [x,y,w,h]=r.box;
     for(let row=y;row<y+h;row++) allowed.fill(1,row*W+x,row*W+x+w);
@@ -223,10 +224,21 @@ async function compose(page,book,base) {
       for(let row=top;row<top+height;row++) allowed.fill(1,row*W+left,row*W+left+width);
     }
   }
+  const effects=[], owner=new Uint8Array(W*H);
+  if(page.regions.some(r=>r.effect)) {
+    const {prepareEffect}=await import('./effects.mjs');
+    const plate=page.plate ? (await openPage(resolve(base,page.plate))).raw : null;
+    for(const [i,r] of page.regions.entries()) {
+      if(!r.effect) continue;
+      const effect=prepareEffect(r,book,raw,before,allowed,owner,i+1,rect,plate);
+      effects.push(effect);
+      report.push(effect.report);
+    }
+  }
   ctx.putImageData(raw,0,0);
   const clean=canvas.toBuffer('image/png').toString('base64');
   for(const [i,r] of page.regions.entries()) {
-    if(r.keep) continue;
+    if(r.keep || r.effect) continue;
     const {family,weight,italic,size,lines}=fit(ctx,p,W,r,book);
     ctx.fillStyle=r.inverse?'#ffffff':'#000000';
     const [a,b,w,h]=r.box, cx=a+w/2,cy=b+h/2, angle=r.angle??0;
@@ -245,6 +257,10 @@ async function compose(page,book,base) {
     layers.push('</g>');
     report.push({index:i+1,family,size,angle,role:r.role??'dialogue',lines});
   }
+  for(const effect of effects) {
+    ctx.drawImage(effect.layer,effect.x,effect.y);
+    layers.push(effect.svg);
+  }
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'"><image width="'+W+
     '" height="'+H+'" href="data:image/png;base64,'+clean+'"/>'+layers.join('\n')+'</svg>';
   const original='data:image/'+(bytes[0]===255?'jpeg':'png')+';base64,'+bytes.toString('base64');
@@ -253,11 +269,20 @@ async function compose(page,book,base) {
   let changed=0;
   for(let k=0;k<before.length;k++) {
     if(before[k]===after[k]) continue;
-    check(allowed[k], 'Fora da página');
+    check(allowed[k] || owner[k], 'Fora da página');
     changed++;
   }
   report.sort((a,b)=>a.index-b.index);
-  return {png:canvas.toBuffer('image/png'),svg,changed,report,original,captions:captions.join('')};
+  let mask;
+  if(effects.length) {
+    const map=createCanvas(W,H), brush=map.getContext('2d');
+    const preview=brush.createImageData(W,H);
+    const colors=[null,[255,80,56,255],[0,166,204,255],[157,64,220,255]];
+    for(let k=0;k<owner.length;k++) if(owner[k]) preview.data.set(colors[owner[k]],4*k);
+    brush.putImageData(preview,0,0);
+    mask=map.toBuffer('image/png');
+  }
+  return {png:canvas.toBuffer('image/png'),mask,svg,changed,report,original,captions:captions.join('')};
 }
 
 async function main([mode,file,out]) {
@@ -291,6 +316,7 @@ async function main([mode,file,out]) {
     original+='<article>'+label+src+list+'</article>';
     proof+=label+'<section>'+src+'<img alt="'+id+'" src="'+id+'.png"></section>'+list;
     audit.push({id,changedPixels:result.changed,outsideRegions:0,report});
+    if(result.mask) save(id+'.effects.png',result.mask);
     save(id+'.png',png); save(id+'.svg',svg);
     zip.file(id+'.png',png);
   }
