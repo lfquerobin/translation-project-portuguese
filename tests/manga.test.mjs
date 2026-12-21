@@ -103,7 +103,9 @@ test('localiza somente pixels da tinta selecionada e das letras novas', async t=
 test('restaura com fundo, amostra de textura e fonte instalada',t=>{
   const {cwd,page,run}=fixture(t);
   const {GlobalFonts}=require('@napi-rs/canvas');
-  const font=GlobalFonts.families[0].family;
+  const families=GlobalFonts.families.map(f=>f.family);
+  const font=['DejaVu Sans','Liberation Sans','Arial','Noto Sans'].find(f=>families.includes(f));
+  assert.ok(font, families.join(', '));
   const part={text:'BUM',font,frame:[49,161,100,52],angle:-8};
   const effect={area:[20,20,160,240],ink:[{seeds:[[95,115]],limit:900,plate:true}],
     parts:[part],patches:[{box:[80,95,40,50],tile:[30,30,12,12]}]};
