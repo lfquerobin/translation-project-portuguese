@@ -47,6 +47,8 @@ Substitua cada comentário pela tradução e confira as quebras no original. O v
 
 Sem essas opções, a importação gera apenas o inventário e as imagens solicitadas. `--deduplicar` usa o SHA-256 da arte para compartilhar cópias físicas e manter cada ocorrência no inventário. A inspeção começa pendente. Arquivos existentes idênticos são reaproveitados. Um arquivo divergente bloqueia a gravação, para que a revisão anterior possa ser comparada e preservada.
 
+Se pedir [arte localizada](imagens.md), gere uma cópia separada e confira a montagem nela. Mantenha a versão com arte original e tradução abaixo para o inventário e o verificador, que compara os arquivos de imagem. Não conte o texto dentro da cópia como bloco Markdown.
+
 ## Registrar a inspeção de cada imagem
 
 Use o [modelo de inventário em JSON](../modelos/epub/inventario-epub.json) na pasta do volume. Registre cada ocorrência de imagem na unidade em que aparece, na ordem de leitura, com o caminho no EPUB, o caminho na edição em Markdown e o resultado da inspeção. Uma arte repetida em outra passagem ganha outra entrada.

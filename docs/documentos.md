@@ -44,7 +44,7 @@ Converta somente texto com codificação confirmada. As opções são `cp1251`, 
 
 Antes de abrir uma página, confirme edição e limite da cena. Peça um recorte autorizado quando a mesma prancha incluir uma revelação posterior. Isso vale também para miniaturas, nomes de arquivo, legendas e texto alternativo. Se não for possível separar o material, adie a consulta. Não use a ilustração para identificar antes da hora uma voz, uma pessoa ou o destino de um gesto.
 
-Confira a imagem e a frase separadamente. Se o narrador descreve um sinal vermelho e a pintura mostra verde, mantenha a cor descrita. Anote a página, a divergência e a edição em registro privado. Só altere o texto com evidência textual suficiente. Diferencie texto incorporado à arte, legenda, descrição acessível e chamada de nota. Confira cada camada uma vez e mantenha a arte original.
+Confira a imagem e a frase separadamente. Se o narrador descreve um sinal vermelho e a pintura mostra verde, mantenha a cor descrita. Anote a página, a divergência e a edição em registro privado. Só altere o texto com evidência textual suficiente. Diferencie texto incorporado à arte, legenda, descrição acessível e chamada de nota. Confira cada camada uma vez e mantenha a arte original. Para inserir a tradução em uma cópia, siga o [modo localizado](imagens.md).
 
 ### Reabrir e comparar
 
