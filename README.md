@@ -1,10 +1,8 @@
 # Tradução literária para o português
 
+Português · [English](#literary-translation-into-portuguese)
+
 Guia para traduzir literatura de qualquer idioma para o português. O padrão é o português brasileiro. Respeite a variedade escolhida para a obra. Cada obra ou versão em trabalho tem seu próprio repositório, com os textos, as fontes, o glossário e o registro das revisões.
-
-Para [onomatopeias diretamente na arte](docs/manga.md#onomatopeias-na-arte), balões, tipografia expressiva, provas lado a lado e exportação em CBZ, consulte [diagramação de mangá](docs/manga.md).
-
-Para traduzir mangás, ilustrações e páginas digitalizadas, veja [como preservar a arte, localizar o texto ou gerar as duas versões](docs/imagens.md).
 
 ## Comece com uma cena
 
@@ -14,13 +12,23 @@ Para traduzir mangás, ilustrações e páginas digitalizadas, veja [como preser
 - **Documento** — indique páginas e formato de entrega. Se só puder colar o texto, identifique onde entram as imagens. Guarde o original e confira a cópia no formato de destino.
 - **Obra em andamento** — abra a pasta existente ou siga o [projeto demonstrativo de duas cenas](docs/demonstracao.md). Para retomar, indique a edição, a última unidade conferida e a próxima tarefa.
 
+## Mangás, ilustrações e páginas digitalizadas
+
+Escolha [um ou ambos os modos de tradução](docs/imagens.md). No **modo original**, a página permanece intacta e a tradução aparece abaixo dela em HTML. No **modo localizado**, o texto entra nos balões e as [onomatopeias podem ser redesenhadas na arte](docs/manga.md#onomatopeias-na-arte). Compare as versões lado a lado antes da entrega.
+
+1. **Prepare a página.** Confira a ordem dos quadros, quem fala e os balões sugeridos. O OCR japonês local é opcional. Confirme a leitura na imagem, sobretudo em letras estilizadas.
+2. **Diagrame o capítulo.** Ajuste fontes, ênfase e quebras de linha. Reaproveite efeitos vetoriais e consulte as vozes, os termos e as leituras em furigana registrados na memória da obra.
+3. **Revise a arte.** Confira molduras, rabichos, retículas e possíveis restos de texto nas áreas reparadas. Exporte a versão localizada em PNG, SVG editável ou CBZ. Também é possível gerar PDF e EPUB de layout fixo.
+
+Consulte [perfis e dependências de diagramação](docs/manga.md) e [configuração por capítulo](docs/capitulo-manga.md). O compositor usa Node.js 18 ou superior e pacotes próprios. O download opcional de fontes e modelos requer rede. Depois, a montagem funciona localmente.
+
 ## Skill multilíngue na Agensi
 
 Este guia tem como foco a tradução literária **para o português**. A skill [Literary Translation](https://agensi.io/skills/literary-translation), à venda na Agensi, amplia o mesmo método de tradução, revisão e retradução para **qualquer par de idiomas** que seu agente de IA domine.
 
 Você pode, por exemplo, pedir ao agente que traduza um conto do japonês para o francês e discutir as escolhas de tradução em português.
 
-A assinatura é opcional. Você pode usar este guia e suas ferramentas locais sem adquirir a skill.
+A compra é opcional. Você pode usar este guia e suas ferramentas locais sem adquirir a skill.
 
 ## Referências
 
@@ -71,7 +79,7 @@ Em obras com cadastro v2, comece com `traducao contexto preparar nova --projeto 
 
 ## Testes locais
 
-Com Python 3.10 ou mais recente, execute na raiz do guia:
+Com Python 3.10 ou mais recente, execute o comando abaixo na raiz do guia.
 
 ```powershell
 python -B -m unittest discover -s tests -v
@@ -116,3 +124,132 @@ O projeto é público e permite uso não comercial. Cada licença cobre uma part
 Usar a ferramenta não altera, por si só, a licença da sua tradução. Se compartilhar um modelo adaptado, confira o [exemplo de atribuição e o escopo das licenças](LICENSE). Os direitos sobre as obras de origem permanecem com os respectivos titulares.
 
 Para usos comerciais fora dessas permissões, [solicite autorização ao autor](https://github.com/lfquerobin/translation-project-portuguese/issues/new) sem expor informações confidenciais.
+
+---
+
+# Literary translation into Portuguese
+
+[Português](#tradução-literária-para-o-português) · English
+
+This guide covers literary translation from any language into Portuguese. Brazilian Portuguese is the default. Follow the variety chosen for each work. Keep a separate repository for each work or edition, including source texts, translations, glossary and review history. The linked guides and command names are in Portuguese.
+
+## Start with a scene
+
+> Translate just the dialogue into Brazilian Portuguese. “You promised!” “I promised to try.”
+
+- **Passage** — Paste the text into the conversation. “Você prometeu!” and “Prometi tentar.” capture the limit of the promise. No installation is required.
+- **Document** — Specify the pages and output format. If you can only paste text, mark where the images belong. Keep the original and check the translated copy in its intended format.
+- **Work in progress** — Open the existing folder or follow the [two-scene demo](docs/demonstracao.md). To resume, identify the edition, the last unit reviewed and the next task.
+
+## Manga, illustrations and scanned pages
+
+Choose [one or both translation modes](docs/imagens.md). **Original mode** keeps the page intact and displays the translation below it in HTML. **Localized mode** puts translated text inside balloons and lets you [redraw sound effects in the artwork](docs/manga.md#onomatopeias-na-arte). Compare the versions side by side before delivery.
+
+1. **Prepare the page.** Check panel order, speakers and suggested balloons. Local Japanese OCR is optional. Verify readings against the image, especially for stylized lettering.
+2. **Letter the chapter.** Adjust fonts, emphasis and line breaks. Reuse vector effects and consult the project's records of character voices, terms and furigana readings.
+3. **Review the artwork.** Inspect panel borders, balloon tails, screentones and any text left in repaired areas. Export localized pages as PNGs, editable SVGs or a CBZ. PDF and fixed-layout EPUB are also available.
+
+See [lettering profiles and dependencies](docs/manga.md) and [chapter setup](docs/capitulo-manga.md). The lettering tool uses Node.js 18 or later and separate packages. The optional font and model download needs network access. You can then build locally.
+
+## Multilingual skill on Agensi
+
+This guide focuses on translating literature **into Portuguese**. [Literary Translation](https://agensi.io/skills/literary-translation), available on Agensi, extends the translation, review and retranslation method to **any language pair** your AI agent handles well.
+
+For example, you can ask the agent to translate a Japanese story into French and discuss the choices in Portuguese.
+
+The purchase is optional. You can use this guide and its local tools independently.
+
+## References
+
+- [Editorial guide](AGENTS.md)
+- [Compare a scene and assess suggestions in a local dashboard](docs/comparar-cena.md)
+- [Translate, review and resume work](docs/fluxo.md)
+- [Review by literary form and examples of ambiguity](docs/melhorias-editoriais.md)
+- [Look up context by scene, cycle and point of view](docs/contexto.md#consulta-por-cena)
+- [Compare translations before and after each change](docs/regressao-rezero.md)
+- [Create a project and fill in the files](docs/criar-projeto.md)
+- [Read documents, pages, presentations, books and subtitles](docs/documentos.md)
+- [Translate an EPUB into Markdown](docs/traduzir-epub.md)
+- [EPUB inventory and checks](docs/registro-e-verificador.md#verificador-de-epub-e-markdown)
+- [Starter templates](modelos/projeto/)
+- [Structured records and validation](docs/registro-e-verificador.md)
+- [Project index](projetos/README.md)
+- [Technical history](docs/implementacao.md)
+
+The guide draws on work with *Re:Zero*. Each work keeps its own conventions in its repository. These may vary by edition, language and publication format.
+
+## Choose a task
+
+- **Translate** a work or excerpt from a reliable, legible source.
+- **Review** a translation and find the evidence for each correction in the source.
+- **Retranslate** independently and save the new draft before comparing it with the previous translation.
+
+For a single passage, provide the original and describe the result you want. You can receive the translation directly in the conversation without files or installation. For projects that span sessions, follow the steps below. See [editorial decisions in context](docs/casos-editoriais.md).
+
+## Quick start
+
+**Tool versions.** Version 1.2.1 [blocks progress](docs/contexto.md) while an earlier unit in progress lacks a current final review. Since 1.2.0, closing a v2 unit requires [evidence of final review](docs/registro-e-verificador.md#evidência-da-revisão-final) separate from the ten passes, even if the text stays unchanged. Version 1.1.3 introduced [document audits](docs/documentos.md#auditar-a-fonte-e-a-cópia) and checks for [Markdown notes](docs/documentos.md#notas-em-markdown) during project validation and delivery. To reproduce a result, also record the commit with `git rev-parse --short HEAD` at the root of this repository.
+
+1. Read the [editorial guide](AGENTS.md) and specify your edition and sources in the [setup guide](docs/criar-projeto.md). For a Markdown-only project, copy the seven [templates](modelos/projeto/) to an empty project root and fill in the conventions. This route requires no Python.
+2. For automation, use Python 3.10 or later. From the root of `translation-project-portuguese`, preview the creation of a project folder under `../traducoes/`. Choose your own name and path. Run the following in PowerShell.
+
+   ```powershell
+   $nova = Join-Path (Split-Path -Parent $PWD.Path) "traducoes/Minha obra"
+   $nova
+   python -B -m src.translation_project init --projeto $nova --estruturado --dry-run
+   ```
+
+   Check the destination and file list. Replace `--dry-run` with `--aplicar` to create the v2 record and documents. Edit `projeto.json` and generate views according to the [specification](docs/registro-e-verificador.md#vistas-e-migração). The command preserves existing files, including manual views. Choose your mode before copying templates.
+3. If the work is public and you have permission to share it, add it to the [index](projetos/README.md). To resume, open the work's README and select a task from the [workflow](docs/fluxo.md). Check for a project-specific adapter before running commands that write files.
+
+## Context and review
+
+For v2 projects, start with `traducao contexto preparar nova --projeto "../traducoes/Minha obra"`. For a registered unit, replace `nova` with its ID. The [context guide](docs/contexto.md) explains how to search without spoiling later reveals and check the saved version.
+
+## Local tests
+
+Run the following at the repository root with Python 3.10 or later.
+
+```powershell
+python -B -m unittest discover -s tests -v
+```
+
+The suite uses synthetic files in temporary folders to test the project workflow and read EPUBs, documents and subtitles. PDF extraction tests are skipped when [PyMuPDF](docs/pdf.md) is unavailable.
+
+To validate schemas, links and installation, use an active virtual environment with its executables on PATH. Installation may require network access. Start in the repository root with a fresh environment directory in PowerShell.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install ".[validacao]"
+python -B tools/validar_repositorio.py
+python -B tools/validar_repositorio.py --instalacao
+```
+
+The installation test looks for `traducao` on PATH. Run the integrated demo with `python -B -m unittest discover -s tests -p test_fluxo.py -v`. It uses a synthetic work to test initialization, EPUB import, migration, validation, views and memory lookup.
+
+## Local tools
+
+Install the `traducao` command with `python -m pip install .` in a Python 3.10 or later environment. Without installation, run `python -B -m src.translation_project` at the repository root. Once installed, run `traducao` from any directory and specify the work with `--projeto`.
+
+```powershell
+traducao init --help
+traducao verificar --projeto "../traducoes/Minha obra" --estrito
+traducao status --projeto "../traducoes/Minha obra" --json
+traducao sincronizar --projeto "../traducoes/Minha obra" --conferir
+```
+
+See [project setup](docs/criar-projeto.md), [EPUB import](docs/traduzir-epub.md) and [records, migration and validation](docs/registro-e-verificador.md).
+
+## Licenses
+
+The project is public and permits noncommercial use. Each license covers a different part of the repository.
+
+| Material | License |
+| --- | --- |
+| Code, tests, tools, schemas and configuration | [PolyForm Noncommercial 1.0.0](LICENSE-CODE) |
+| Editorial guide, agent instructions, documentation and content templates | [CC BY-NC-SA 4.0](LICENSE-DOCS) · [Summary in Portuguese](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.pt-br) |
+
+Using the tool does not by itself change the license of your translation. If you share an adapted template, check the [attribution example and license scope](LICENSE). Rights to source works remain with their respective holders.
+
+For commercial uses beyond these permissions, [contact the author](https://github.com/lfquerobin/translation-project-portuguese/issues/new) without disclosing confidential information.
