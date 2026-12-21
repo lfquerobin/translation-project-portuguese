@@ -12,6 +12,17 @@ Separe o momento da dúvida do momento do fato. Em “Ainda não sei se a carta 
 
 Teste a inferência também nas linhas que ficaram como vieram. A marca de um canino identifica o tipo de dente. Que passagem permite nomear o animal? Numa cena de perigo, diferencie sair com vida de voltar à vida.
 
+## Revisão final opcional
+
+Faça esta leitura depois da finalização, uma vez por unidade solicitada. A décima passagem continua obrigatória no fluxo completo. Preserve a versão de partida e trabalhe numa cópia, em memória se for um trecho avulso. Com colaboração autorizada, prefira um leitor independente. Entregue a cópia, as convenções, as fontes e o contexto anterior permitido, sem pareceres nem versões concorrentes.
+
+1. Leia a tradução inteira como a receberá o leitor, inclusive notas. Antes de consultar as fontes, localize onde perdeu o fio, confundiu uma voz ou deixou de sentir o efeito de uma pausa, piada ou repetição.
+2. Coteje o texto inteiro primeiro com o original e depois com o apoio. Confira cobertura, continuidade, termos, ambiguidade, registro, emoção, ritmo, gramática e pontuação. Com apenas a tradução, limite o parecer ao português e à coerência interna. Deixe em aberto todo cotejo indisponível.
+3. Para cada emenda, indique o problema e compare as duas leituras na cena. Se mudar sujeito, negação, tempo, certeza ou perspectiva, exija evidência na fonte. Trocar “não disse que iria” por “disse que não iria” inventa uma recusa. Desfaça perdas e preserve soluções defensáveis quando o ganho for incerto. Registre dúvidas de sentido separadamente. Não há cota de emendas.
+4. Quem integra reabre e relê a cópia completa, inclusive as transições intactas. Confira falas, divisões, chamadas, notas e apresentação no formato entregue. Repita os verificadores aplicáveis e [revalide as etapas afetadas](fluxo.md#revalidar-uma-versão) antes de renovar qualquer conclusão. Uma dúvida material mantém a etapa aberta.
+
+No registro existente, indique versão, modalidade individual ou independente, escopo, locais e motivos das alterações relevantes ou manutenção integral, além de limitações. A leitura não cria aprovação. Respeite pedidos de tradução sem comentários.
+
 ## Revisão individual ou em equipe
 
 Trabalhe individualmente por padrão. Depois da redação independente, fixe a versão que será conferida. Em capítulo longo, guarde unidade, edição, referências das fontes, versões ou hashes, limites das cenas e último trecho conferido. Mantenha o contexto anterior autorizado e a divisa entre cenas. Nunca envie o capítulo inteiro para resolver uma dúvida local se bastarem a passagem e a transição.
