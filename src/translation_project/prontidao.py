@@ -1,9 +1,8 @@
 """Pré-voo de uma seleção Markdown, sem criar um EPUB."""
-import re
 from urllib.parse import urlsplit
 
 from .epub import caminho_registro, caminho_local
-from .markdown import analisar_links, visivel
+from .markdown import analisar_links, verificar_notas, visivel
 
 
 def verificar(dados, status, raiz, plano):
@@ -36,11 +35,9 @@ def verificar(dados, status, raiz, plano):
         corpo = arquivo.read_text("utf-8-sig")
         if not titulo or titulo not in corpo.partition("\n")[0]:
             lacunas.append(f"{uid} · título ausente ou divergente")
+        for _, linha, mensagem in verificar_notas(corpo):
+            lacunas.append(f"{uid} · notas, linha {linha} · {mensagem}")
         corpo = visivel(corpo)
-        notas = re.findall(r"^\[\^([^\]]+)\]:", corpo, re.M)
-        chamadas = re.findall(r"\[\^([^\]]+)\](?!:)", corpo)
-        if set(notas) != set(chamadas) or len(notas) != len(set(notas)):
-            lacunas.append(f"{uid} · conferir chamadas e definições de notas")
         for link in analisar_links(corpo, html=True):
             if not link.imagem:
                 continue

@@ -20,6 +20,40 @@ SEPARADOR = re.compile(r" {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3
 BLOCO = re.compile(r"\S.*?(?=\n[ \t]*\n|\Z)", re.S)
 
 
+MARCA_NOTA = re.compile(r"(?<!\\)\[\^([^\[\]\s]+)\]")
+SOBRESCRITO = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
+DIGITOS_NOTA = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+
+
+def verificar_notas(texto):
+    """Produz código, linha e mensagem para notas do Markdown editorial."""
+    chamadas, definicoes = {}, {}
+    for n, linha in enumerate(visivel(texto).splitlines(), 1):
+        for marca in MARCA_NOTA.finditer(linha):
+            chave = marca[1].casefold()
+            resto = linha[marca.end():]
+            if not linha[:marca.start()].strip() and resto.startswith(":"):
+                if chave in definicoes:
+                    yield "nota_duplicada", n, f"{marca[0]} já definida na linha {definicoes[chave]}."
+                definicoes.setdefault(chave, n)
+                if not resto[1:].strip():
+                    yield "nota_vazia", n, f"Preencher o texto de {marca[0]} após os dois-pontos."
+            else:
+                chamadas.setdefault(chave, n)
+        for numero in SOBRESCRITO.finditer(linha):
+            # Preservar expoentes usuais em números, variáveis e medidas.
+            if re.search(r"\d$|\b(?:[kcmµ]?m|[a-zA-Z])$", linha[:numero.start()]):
+                continue
+            indice = numero[0].translate(DIGITOS_NOTA)
+            yield "nota_sobrescrita", n, f"Confira {numero[0]}. Para uma nota, use [^{indice}] e [^{indice}]: texto."
+    for chave, n in chamadas.items():
+        if chave not in definicoes:
+            yield "nota_sem_definicao", n, f"Falta [^{chave}]: texto neste arquivo."
+    for chave, n in definicoes.items():
+        if chave not in chamadas:
+            yield "nota_sem_chamada", n, f"Falta a chamada [^{chave}] no texto."
+
+
 def limpar_destino(destino):
     return unescape(ESCAPE.sub(r"\1", destino))
 
@@ -122,7 +156,7 @@ def analisar_links(texto, *, html=False):
     linhas = seguro.splitlines(keepends=True)
     for i, linha in enumerate(linhas):
         referencia = REFERENCIA.match(linha)
-        if referencia:
+        if referencia and not referencia[1].startswith("^"):
             candidato = _destino(referencia[2], 0)
             if candidato and candidato[0] and re.fullmatch(TITULO, referencia[2][candidato[1]:]):
                 rotulos.setdefault(_rotulo(referencia[1]), candidato[0])

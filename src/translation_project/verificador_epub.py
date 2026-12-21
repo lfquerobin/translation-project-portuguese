@@ -18,7 +18,7 @@ from zlib import error as ErroCompressao
 
 from .arquivos import ler_json, sha256_arquivo
 from .epub import Limites, Pacote, caminho_local, caminho_registro, chave_portavel, eventos_item, ler_edicao
-from .markdown import SEPARADOR, analisar_links, ancoras, blocos_markdown
+from .markdown import SEPARADOR, analisar_links, ancoras, blocos_markdown, verificar_notas
 
 
 PALAVRA = re.compile(r"[^\W\d_]+", re.UNICODE)
@@ -169,6 +169,8 @@ def verificar(epub, inventario, volume):
                 localizar("TRADUCAO_PENDENTE", "erro", n, "Substitua o marcador pela tradução do bloco.")
             if CARACTERE_SUSPEITO.search(linha):
                 localizar("TEXTO_SUSPEITO", "aviso", n, "Possível caractere corrompido ou trecho pendente.")
+        for codigo, n, mensagem in verificar_notas(texto):
+            localizar(codigo.upper(), "erro", n, mensagem)
         destinos = []
         for link in analisar_links(texto, html=permitir_html):
             destino = link.destino

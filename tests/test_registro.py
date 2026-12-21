@@ -48,6 +48,20 @@ def projeto_revisado(pasta):
 
 
 class RegistroTest(unittest.TestCase):
+    def test_notas_markdown(self):
+        from src.translation_project.validacao import verificar_projeto
+        dados, arquivo, _ = projeto_revisado(self.raiz)
+
+        def erros(texto):
+            arquivo.write_text(texto, encoding="utf8")
+            _, itens = verificar_projeto(dados, self.raiz)
+            return {(a.codigo, a.localizacao) for a in itens if a.gravidade == "erro"}
+
+        self.assertEqual(erros("Voz: [Olá.][^1]\nDe novo.[^1] 12 m² `[^x]`\n\n[^1]: Palavra."), set())
+        self.assertEqual(erros("Voz: [Olá.¹]\nDe novo.[^2]\n\n[^1]: Nota.\n[^1]:"), {
+            ("NOTA_SOBRESCRITA", 1), ("NOTA_SEM_DEFINICAO", 2), ("NOTA_SEM_CHAMADA", 4),
+            ("NOTA_DUPLICADA", 5), ("NOTA_VAZIA", 5)})
+
     def test_retomada_avisa_fonte_local_ausente(self):
         from src.translation_project.validacao import verificar_projeto
         dados, _, _ = projeto_revisado(self.raiz)

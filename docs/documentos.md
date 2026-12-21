@@ -11,7 +11,7 @@ Use o primeiro comando com a CLI instalada ou o segundo na raiz deste repositór
 
 | Entrada | O que ler e conferir |
 | --- | --- |
-| TXT, MD, Markdown | Linhas com conteúdo. Distinga marcação, código e endereços da prosa. |
+| TXT, [MD e Markdown](#notas-em-markdown) | Linhas com conteúdo. Distinga marcação, código e endereços da prosa. |
 | SRT, VTT | Linhas após o intervalo de cada legenda até a linha vazia. Consulte tempos, identificadores, comentários e mudanças de locutor no original. |
 | HTML, HTM, XHTML | Texto entre etiquetas, inclusive título e navegação. Scripts, estilos e modelos ficam de fora. Confira atributos, conteúdo oculto e texto alternativo. |
 | DOCX | Texto do corpo, inclusive tabelas, seguido de cabeçalhos, rodapés e notas em partes convencionais. Localize chamadas, campos automáticos e revisões no original. |
@@ -38,3 +38,19 @@ Confira a imagem e a frase separadamente. Se o narrador descreve um sinal vermel
 - Em SRT e VTT, confira `timing`, quem fala, quebras e sobreposições na reprodução. Em escrita mista, confira nomes, números, sinais e direção na tela e a ordem lógica ao copiar o texto.
 
 Se a cobertura estiver incompleta, conserve o original e entregue apenas o que pôde conferir, com parte, página ou intervalo pendente e motivo. Não declare concluída uma página que não conseguiu visualizar.
+
+## Notas em Markdown
+
+Preserve as notas da fonte e os créditos. Use uma chamada junto à expressão explicada e uma definição no mesmo arquivo. Comece o texto da nota na linha da definição. Quando uma explicação servir para duas passagens, repita a chamada.
+
+```md
+A primeira geada chegou no mês das folhas.[^1]
+
+Voltariam no mês das folhas.[^1]
+
+[^1]: Nome local do mês de outono.
+```
+
+Um algarismo como `¹` e uma lista numerada deixam o leitor sem link. Uma nota do autor em seção própria pode permanecer independente. Respeite as convenções da obra para diálogos, títulos e separadores.
+
+Em projetos estruturados, `traducao verificar --projeto CAMINHO` aponta a linha de possíveis sobrescritos soltos, chamadas sem definição e definições vazias, repetidas ou sem chamada. Confira expoentes legítimos em contexto. Na prévia, abra cada chamada e compare o destino com a fonte. O verificador não detecta uma nota omitida junto com a chamada nem duas explicações trocadas.

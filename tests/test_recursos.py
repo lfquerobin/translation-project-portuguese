@@ -53,6 +53,8 @@ class Recursos(unittest.TestCase):
             plano = dict(titulo="Livro", idioma="pt-BR", identificador="teste", autor="A",
                          direitos="Exemplo", sumario=["C01"])
             self.assertEqual(verificar(dados, status, raiz, plano)["lacunas"], [])
+            arquivo.write_text("Texto sintetico.¹\n\n1. Explicação.", encoding="utf8")
+            self.assertIn("notas, linha 1", str(verificar(dados, status, raiz, plano)["lacunas"]))
             arquivo.write_text("Outro\n[^1] ![a](ausente.png) ![b](https://exemplo.org/c.png)", encoding="utf8")
             resultado = verificar(dados, calcular_status(dados, raiz), raiz, {})
             for palavra in ("Metadado", "Sumário", "imagem", "notas", "título", "revisão"):

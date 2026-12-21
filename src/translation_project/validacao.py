@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 from .arquivos import ler_json
 from .editorial import abrir_editorial, ocorrencias_glossario, validar_vozes
 from .epub import Pacote, caminho_local, caminho_registro
-from .markdown import analisar_links, ancoras, visivel
+from .markdown import analisar_links, ancoras, verificar_notas, visivel
 from .registro import calcular_status, lista, objeto, texto, validar_data
 from .roteiro import lacunas
 from .verificador_epub import Achado, verificar
@@ -158,6 +158,9 @@ def verificar_projeto(dados, raiz, *, unidade=None, volume=None, conferir_vistas
         conteudo = caminho.read_text(encoding="utf-8-sig")
         if tipos[id_unidade] == "narrativa" and not tem_narrativa(conteudo, convencoes):
             reportar("SEM_NARRATIVA", "erro", "Confira se há narração ou diálogo além dos marcadores.")
+        if caminho.suffix.lower() in {".md", ".markdown"}:
+            for codigo, linha, mensagem in verificar_notas(conteudo):
+                reportar(codigo.upper(), "erro", mensagem, linha)
         _links(raiz, caminho, conteudo, convencoes.get("permitir_html", False), reportar)
         _cabecalhos(conteudo, convencoes, reportar)
         _falas(conteudo, convencoes, ocorrencias.get(id_unidade, []), reportar)

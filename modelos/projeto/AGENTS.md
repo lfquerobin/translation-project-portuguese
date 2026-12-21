@@ -10,7 +10,7 @@ Abra e leia o [guia editorial do Projeto de Tradução](https://github.com/lfque
 | Organização e numeração | A definir conforme a versão e suas unidades. |
 | Cabeçalhos e nomes de arquivo | A definir com base nos dados da fonte. |
 | Falas, pensamentos e citações | A definir conforme as marcações da fonte e o formato de entrega. |
-| Separadores e notas | A definir conforme a fonte e o formato de entrega. |
+| Separadores e notas | Preserve a organização da fonte. Para Markdown, siga o [padrão de notas](https://github.com/lfquerobin/translation-project-portuguese/blob/main/docs/documentos.md#notas-em-markdown) e confira os links na prévia. |
 | Acompanhamento e status | Indique o cadastro. No modo manual, edite acompanhamento e pendências. No modo estruturado, edite `projeto.json` e regenere as vistas. |
 | Conferência e entrega | Cobertura, cotejo por fonte, falantes, notas e imagens aplicáveis, releitura em português, versão salva e bloqueios. |
 
