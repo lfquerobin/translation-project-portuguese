@@ -8,7 +8,7 @@ from .arquivos import hashes_texto, ler_json
 from .epub import caminho_registro
 from .editorial import ATIVOS, _aplicavel, _variantes
 from .memoria import _fichas, validar_filtros
-from .registro import indice_unico, lista, validar_registro
+from .registro import indice_unico, lista, validar_registro, verificar_progressao
 from .roteiro import checklist
 
 
@@ -165,7 +165,8 @@ def selecionar(tarefa, nos, limite):
 
 def pacote_tarefa(raiz, dados, alvo, tarefa, limite):
     """Filtre antes de percorrer relações. Nunca envie o registro nem o plano ao leitor."""
-    unidades, _, _ = validar_registro(dados, raiz)
+    unidades, _, ocorrencias = validar_registro(dados, raiz)
+    verificar_progressao(dados, raiz, unidades, ocorrencias, alvo)
     if ("nova" in unidades or alvo != "nova" and alvo not in unidades or not 1 <= limite <= 100):
         raise ValueError("Alvo ou limite inválido")
     versao = dados.get("versao")
@@ -293,7 +294,8 @@ def linhas_texto(raiz, cap):
 
 
 def preparar(raiz, dados, alvo, busca="", limite=5, *, ciclo=None, ponto_de_vista=None, conhecimento=None):
-    unidades, _, _ = validar_registro(dados, raiz)
+    unidades, _, ocorrencias = validar_registro(dados, raiz)
+    verificar_progressao(dados, raiz, unidades, ocorrencias, alvo)
     if "nova" in unidades:
         raise ValueError("O identificador nova é reservado à preparação após o acervo.")
     versao = dados.get("versao")
@@ -355,6 +357,9 @@ def retomar(raiz, dados, alvo=None):
     from .roteiro import aprovada, eventos_atuais, lacunas, pendentes
     from .validacao import verificar_projeto
 
+    if alvo:
+        unidades, _, ocorrencias = validar_registro(dados, raiz)
+        verificar_progressao(dados, raiz, unidades, ocorrencias, alvo)
     status, achados = verificar_projeto(dados, raiz, unidade=alvo)
     unidades = {u["id"]: u for u in dados["unidades"]}
     for item in status["unidades"]:

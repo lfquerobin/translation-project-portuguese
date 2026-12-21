@@ -18,9 +18,9 @@ def vazio():
     return {"schema": 2, "obra": "Obra sintética", "idioma_destino": "pt-BR", "unidades": []}
 
 
-def projeto_revisado(pasta):
+def projeto_revisado(pasta, texto=b"Texto sintetico."):
     arquivo = pasta / "Texto.md"
-    arquivo.write_bytes(b"Texto sintetico.")
+    arquivo.write_bytes(texto)
     intermediaria = pasta / "Edicao.txt"
     intermediaria.write_bytes(b"Colophon and synthetic text.")
     hash_texto = sha256_arquivo(arquivo)

@@ -476,15 +476,11 @@ def _retomadas(raiz, dados, unidades, linhas, hashes, avaliar):
             break
 
 
-def calcular_status(dados, raiz, unidade=None):
-    unidades, volumes, ocorrencias = validar_registro(dados, raiz)
-    if unidade is not None and unidade not in unidades:
-        raise ValueError(f"Unidade desconhecida: {unidade}")
+def _estados_selecionados(dados, raiz, unidades, ocorrencias, selecionadas):
     bloqueios = {}
     for ocorrencia in ocorrencias.values():
         if ocorrencia.get("bloqueante") and ocorrencia["estado"] in {"aberta", "em_investigacao"}:
             bloqueios.setdefault(ocorrencia["unidade"], []).append(ocorrencia["id"])
-    selecionadas = [unidades[unidade]] if unidade else sorted(unidades.values(), key=lambda u: u["ordem"])
     hashes, cache = {}, {}
 
     # O adaptador externo projeta capítulos legados sem gravar um cadastro v2.
@@ -509,6 +505,36 @@ def calcular_status(dados, raiz, unidade=None):
 
     estados = [avaliar(u) for u in selecionadas]
     _retomadas(raiz, dados, unidades, {u["id"]: u for u in estados}, hashes, avaliar)
+    return estados, hashes
+
+
+def verificar_progressao(dados, raiz, unidades, ocorrencias, alvo):
+    """Avalie apenas o trabalho anterior da edição, sem abrir o alvo nem capítulos futuros."""
+    destino = unidades.get(alvo, {})
+    if not destino and alvo != "nova":
+        raise ValueError(f"Unidade desconhecida: {alvo}")
+    versao = dados.get("versao")
+    edicao = destino.get("edicao") or versao
+    anteriores = [
+        u for u in unidades.values()
+        if (not destino or u["ordem"] < destino["ordem"]) and (u.get("edicao") or versao) == edicao
+        and ("revisao_final" in u or u["historico"] or u["cobertura"]["estado"] in {"integral", "parcial"})
+    ]
+    if anteriores:
+        anteriores.sort(key=lambda u: u["ordem"])
+        estados, _ = _estados_selecionados(dados, raiz, unidades, ocorrencias, anteriores)
+        for item in estados:
+            # As projeções legadas não têm campo de revisão final no estado calculado.
+            if item.get("revisao_final", "concluida") != "concluida":
+                raise ValueError(f"Conclua a revisão final de {item['id']} antes de avançar.")
+
+
+def calcular_status(dados, raiz, unidade=None):
+    unidades, volumes, ocorrencias = validar_registro(dados, raiz)
+    if unidade is not None and unidade not in unidades:
+        raise ValueError(f"Unidade desconhecida: {unidade}")
+    selecionadas = [unidades[unidade]] if unidade else sorted(unidades.values(), key=lambda u: u["ordem"])
+    estados, hashes = _estados_selecionados(dados, raiz, unidades, ocorrencias, selecionadas)
     estados_volumes = []
     if unidade is None:
         por_volume = {}

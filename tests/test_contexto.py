@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from src.translation_project.contexto import preparar, retomar
+from src.translation_project.contexto import pacote_tarefa, preparar, retomar
 from src.translation_project.roteiro import informativa
 from src.translation_project.validacao import tem_narrativa
 from test_registro import projeto_revisado
@@ -28,6 +28,8 @@ class ContextoTest(unittest.TestCase):
             preparar(self.raiz, self.dados, "C01")
 
     def test_pesquisa_respeita_ordem_edicao_e_visibilidade(self):
+        self.dados, self.arquivo, self.fonte = projeto_revisado(self.raiz, b"Lua!\nLuares.")
+        self.cap = self.dados["unidades"][0]
         for i in (4, 3, 2):
             self.dados["unidades"].insert(0, dict(self.cap, id=f"C0{i}", ordem=i, arquivo=f"{i}.md"))
         self.dados["unidades"][2]["edicao"] = "outra"
@@ -44,7 +46,6 @@ class ContextoTest(unittest.TestCase):
         voz["exemplos"].append(dict(exemplo, id="segredo", unidade="C01", visivel_apos="C03"))
         vozes = [voz, dict(voz, id="oculta", visivel_apos="C02"), dict(voz, id="privada", indexar=False)]
         (self.raiz / "v.json").write_text(json.dumps(dict(schema=1, vozes=vozes)), "utf8")
-        self.arquivo.write_text("Lua!\nLuares.", "utf8")
         self.dados["convencoes"]["memoria"] = {"segmentos": "memoria.json"}
         cena = dict(id="mar", ciclo="1", acontecimento="noite", ponto_de_vista="sol",
                     ordem_interna=1, conhecimento=[])
@@ -73,6 +74,35 @@ class ContextoTest(unittest.TestCase):
         self.assertFalse(informativa("Português conferido."))
         self.fonte.write_text("Outra edição", "utf8")
         self.assertIn("fidelidade_intermediaria", resumo()["etapas_a_rever"])
+
+    def test_bloquear_avanco_antes_de_abrir_contexto(self):
+        self.dados["versao"] = "v1"
+        self.dados["unidades"].insert(0, dict(id="C03", ordem=3, arquivo="futuro.md",
+                                              fontes={}, historico=[], cobertura={"estado": "pendente"}))
+        self.assertEqual(preparar(self.raiz, self.dados, "C03")["ate"], "C01")
+        self.fonte.write_text("Nova versão", "utf8")
+        for funcao, argumentos in ((preparar, ["C03"]), (preparar, ["C03", "Lua"]),
+                                   (preparar, ["nova"]), (retomar, ["C03"]),
+                                   (pacote_tarefa, ["C03", {}, 1])):
+            with self.subTest(funcao=funcao, argumentos=argumentos):
+                with self.assertRaisesRegex(ValueError, "revisão final de C01"):
+                    funcao(self.raiz, self.dados, *argumentos)
+        self.assertTrue(retomar(self.raiz, self.dados, "C01")["unidades"])
+        self.assertEqual(len(retomar(self.raiz, self.dados)["unidades"]), 2)
+        self.cap["edicao"] = "outra"
+        self.assertIsNone(preparar(self.raiz, self.dados, "C03")["ate"])
+
+    def test_sinais_de_trabalho_e_planejamento(self):
+        self.cap.pop("revisao_final")
+        historico = self.cap.pop("historico")
+        self.cap.update(historico=[], cobertura={"estado": "pendente"})
+        self.assertEqual(preparar(self.raiz, self.dados, "nova")["ate"], "C01")
+        for campos in (dict(revisao_final={"estado": "pendente"}), dict(cobertura={"estado": "parcial"}),
+                       dict(historico=historico)):
+            self.dados["unidades"] = [dict(self.cap, **campos)]
+            with self.subTest(campos=campos):
+                with self.assertRaisesRegex(ValueError, "revisão final de C01"):
+                    preparar(self.raiz, self.dados, "nova")
 
     def test_rascunho_e_reacao(self):
         self.arquivo.write_text("# Título\n<!-- comentário -->\n**TODO**\nLia: []", "utf8")

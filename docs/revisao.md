@@ -14,6 +14,12 @@ Teste a inferência também nas linhas que ficaram como vieram. A marca de um ca
 
 ## Revisão final obrigatória
 
+Ao preparar o material de cada unidade, isole também as notas. Uma página pode exibir o título do capítulo seguinte na navegação. Extraia apenas o corpo e as notas da unidade atual antes de mostrar o conteúdo ao tradutor ou revisor. Confira os limites sem exibir trechos vizinhos. Se não conseguir delimitar a fonte, suspenda a leitura e peça um recorte seguro.
+
+A cópia preservada marca o início desta conferência. Antes de abrir ou delegar qualquer unidade posterior, confirme que a versão salva passou pela sequência completa abaixo. Faça essa conferência também após uma pausa ou troca de agente. Em lote, libere uma unidade de cada vez e mantenha indisponíveis as fontes e o contexto das seguintes. Em trechos avulsos, controle o avanço em memória sem acrescentar comentários à tradução.
+
+Se houver acesso antecipado, interrompa a sequência, registre o limite da exposição e preserve a última versão anterior ao acesso. Retome a revisão integral dessa cópia em uma sessão sem a informação futura ou com outro leitor autorizado sem exposição. Se não houver cópia segura ou sessão adequada, mantenha a pendência e informe o impedimento. Só então, com a revisão concluída e conferida, retome a unidade seguinte.
+
 Faça esta leitura em cada unidade depois da décima passagem, mesmo que a finalização não tenha exigido emendas. Para um trecho avulso, revise o trecho inteiro após as passagens pertinentes. Preserve a versão de partida e trabalhe numa cópia, em memória se for um trecho avulso. Com colaboração autorizada, prefira um leitor independente. Entregue a cópia, as convenções, as fontes e o contexto anterior permitido, sem pareceres nem versões concorrentes.
 
 Separe as leituras mesmo numa sessão única. Identifique a cópia que encerrou a décima passagem, a unidade e os limites. Em trabalho independente, o leitor recebe a cópia somente depois desse registro. Não envie material a terceiros sem autorização.

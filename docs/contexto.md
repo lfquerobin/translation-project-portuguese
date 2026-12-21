@@ -2,6 +2,10 @@
 
 Disponível desde a versão 0.2.0. Os comandos leem um projeto central v2. Se estiver na raiz do guia sem instalar o pacote, substitua `traducao` por `python -B -X utf8 -m src.translation_project`. Obras com adaptador próprio devem usar os comandos locais.
 
+Desde a versão 1.2.1, antes de preparar ou buscar contexto, gerar pacote de tarefa ou retomar uma unidade, o guia verifica as unidades anteriores da mesma edição. Para `nova`, considera toda a edição padrão. Uma unidade com histórico, cobertura parcial ou integral, ou campo `revisao_final` precisa de revisão final concluída e vigente para liberar o avanço. Registre `"revisao_final": {"estado": "pendente"}` ao começar, inclusive se ainda não houver evento. Omita o campo nas unidades apenas planejadas.
+
+Em caso de bloqueio, volte à primeira pendência. O status e a retomada geral continuam disponíveis para gestão. Os comandos não impedem a leitura direta de arquivos. Ao delegar ou retomar um pacote pronto, confira a revisão anterior antes de fornecê-lo ao agente. A mesma regra vale fora do cadastro.
+
 ## Durante a redação independente
 
 ```powershell

@@ -4,6 +4,8 @@ Abra e leia o [guia editorial do Projeto de Tradução](https://github.com/lfque
 
 Depois da décima passagem, preserve a redação e faça uma revisão final separada, mesmo sem emendas. Releia a tradução, reabra e coteje cada fonte integralmente na ordem original e apoio, releia o resultado e confira o formato. Registre a versão e as evidências antes de encerrar.
 
+Não abra, consulte, prepare o contexto nem delegue qualquer unidade posterior até confirmar a revisão final da versão atual. Preservar a décima passagem ainda não libera o avanço. Confira também ao retomar, em lotes e em trechos avulsos. Envie aos agentes apenas a unidade liberada. Se houver exposição antecipada, pare e reserve a revisão da cópia intacta a uma sessão sem esse contexto.
+
 ## Convenções locais
 
 | Item | Decisão da obra |
