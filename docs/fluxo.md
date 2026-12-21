@@ -1,6 +1,6 @@
 # Tradução e revisão por unidade
 
-Escolha uma atividade. Use as [dez passagens](../AGENTS.md#traduzir-e-aprovar-por-capítulo) para conduzir a leitura e os [critérios de entrega](../AGENTS.md#registrar-e-entregar) para decidir o que pode encerrar. A obra pode exigir cotejos adicionais.
+Escolha uma atividade. Use as [dez passagens](../AGENTS.md#traduzir-e-aprovar-por-capítulo) para conduzir a leitura. Depois da finalização, faça a [revisão final obrigatória](revisao.md#revisão-final-obrigatória) mesmo quando a redação puder ficar intacta. Confira os [critérios de entrega](../AGENTS.md#registrar-e-entregar) para decidir o que pode encerrar. A obra pode exigir cotejos adicionais.
 
 | Atividade e entradas | Ações | Evidência mínima | Quando encerrar | Se houver impedimento |
 | --- | --- | --- | --- | --- |
