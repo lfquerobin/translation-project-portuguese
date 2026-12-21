@@ -11,6 +11,39 @@ const require = createRequire(import.meta.url);
 const {createCanvas,loadImage}=require('@napi-rs/canvas');
 const Zip=require('jszip');
 const script=fileURLToPath(new URL('../tools/manga.mjs',import.meta.url));
+test('verifica memória, proteção, sobreposição e edições',async t=>{
+  const {cwd,book,page,region,run}=fixture(t);
+  Object.assign(book,{smart:true,pdf:true,epub:true,variation:1,speakers:{A:{voice:'calm'}}});
+  Object.assign(region,{speaker:'A',source:'海（うみ）',masks:[[80,98,30,22],[80,117,30,29]]});
+  run('chapter');
+  const get=name=>readFileSync(join(cwd,'chapter',name));
+  const memory=JSON.parse(get('memory.json'));
+  assert.equal(memory.terms[0].ruby,'うみ');
+  assert.equal(memory.sequence[0].voice,'calm');
+  assert.equal(JSON.parse(get('layout.json'))[0].report[0].audit.residual,0);
+  const zip=await Zip.loadAsync(get('localized.epub'));
+  assert.equal(await zip.file('mimetype').async('string'),'application/epub+zip');
+  assert.match(await zip.file('book.opf').async('string'),/pre-paginated/);
+  assert.deepEqual(await zip.file('0001.png').async('nodebuffer'),get('0001.png'));
+  const pdf=await require('pdf-lib').PDFDocument.load(get('localized.pdf'));
+  assert.equal(pdf.getPageCount(),1);
+  page.protect=[[20,20,160,240]];
+  run('protected',false);
+});
+
+test('isola a moldura e mede a retícula',async()=>{
+  const {frames,texture}=await import('../tools/art.mjs');
+  const data=new Uint8Array(100*100*4).fill(255);
+  data.fill(0,400,800);
+  const guard=frames(data,100,100);
+  assert.equal(guard[112],1);
+  assert.equal(guard[212],0);
+  for(let i=300;i<10000;i++) if((i%100+Math.floor(i/100))%4===0) data.fill(0,i*4,i*4+3);
+  const tone=texture(data,100,[12,12,24,24],[40,40,16,16],new Set([1616]));
+  assert.equal(tone.phase.error,0);
+  assert.ok(tone.samples>0);
+});
+
 function fixture(t) {
   const cwd=mkdtempSync(join(tmpdir(),'manga-'));
   t.after(()=>rmSync(cwd,{recursive:true,force:true}));

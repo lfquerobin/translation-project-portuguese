@@ -106,6 +106,12 @@ Em trecho avulso, faça o mesmo dentro do recorte após as passagens pertinentes
 
 Em toda alteração deste repositório, inclusive de instruções, modelos, documentação ou ferramentas, execute antes da entrega o [teste comparativo com Re:Zero](docs/regressao-rezero.md). Compare a base anterior à mudança e a versão candidata nos capítulos A02-C18 e A02-C47. Uma rodada cobre o conjunto de alterações entregue. Registre as revisões, as leituras cegas, os resultados por capítulo, os erros de sentido e as limitações. Mantenha a obra, as aprovações e os textos experimentais fora do commit. Se faltar uma fonte, a base ou uma leitura independente, informe a lacuna e deixe a comparação correspondente pendente.
 
+## Regressão visual privada
+
+Ao alterar a tradução de imagens, repita os dois modos nos capítulos 1 e 2 de Liberta, cada um com quatro páginas e oito efeitos na arte. Mantenha originais, fichas, edições anteriores, aprovações, recursos e resultados fora do Git. Use o JPEG intacto da terceira página do capítulo 2. Confira em especial os pixels da moldura tocada pela onomatopeia, máscaras sobrepostas, legenda invertida, fase da retícula, vetores repetidos e ordem. Compare os PNGs entre implementações e confira em sequência o PDF e o EPUB fixo.
+
+Com as dependências de mangá, rode `node tests/visual.mjs privado/config.json privado/nova-rodada`. Em chapters do JSON informe dois objetos com caminhos sheet, before e after relativos à configuração. Na primeira execução confira e congele baseline.json com os resumos das fontes e referências. Aponte lock para ele nas próximas execuções. Examine review.html em duas escalas, investigue diferenças e alertas do OCR e registre evidências. Em scores use um par de listas antes e depois por capítulo, com notas de 0 a 10. Siga a ordem de preservação 25%, fidelidade 20%, legibilidade 15%, diagramação 15%, estilo dos efeitos 10%, naturalidade 10% e continuidade 5%. Danos, omissões e mudança de sentido exigem correção independentemente da média. Registre insumos ausentes como pendência. Mantenha testes sintéticos independentes na integração contínua.
+
 ## Referência de aplicação
 
 O projeto de Re:Zero mostra como aplicar essas práticas com uma web novel em japonês, uma fonte intermediária em inglês e revisões em português brasileiro. As fontes, o manual de referência, as regras de diálogos e os marcadores de arquivo pertencem ao projeto da obra. [Repositório de Re:Zero](https://github.com/lfquerobin/rezero-webnovel)

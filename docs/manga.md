@@ -10,9 +10,15 @@ Siga os [dois modos de tradução](imagens.md). Defina unidade e sentido de leit
 | info | Rótulos compactos e mapas |
 | facsimile | Margens estreitas e escolha manual de fonte para reproduzir a edição |
 
+## Revisão do capítulo
+
+Leia em sequência somente as páginas autorizadas. Antes de diagramar, identifique falante, interlocutor, sujeito implícito, ação e revelação em cada quadro. Confira a passagem do último quadro aprovado para a entrada seguinte. Confronte o furigana com o desenho e as leituras anteriores. Distinga grafia de nome e leitura. Registre formalidade, contrações, pausas, pronomes e mudanças de emoção. Leia em voz alta sem olhar o original e depois confira negação, condição, autoria da ação, humor e tempo da resposta. Se faltar espaço, mude primeiro a quebra. Tente uma versão mais curta e confira o sentido de volta. Preserve a condição até em balão apertado. Uma divisão possível é “E SE EU FOR… / O QUE VOCÊ / VAI FAZER?”. Compare a densidade dos balões na dupla em tamanho de leitura.
+
+Mantenha [studio.mjs](../tools/studio.mjs), [art.mjs](../tools/art.mjs) e [editions.mjs](../tools/editions.mjs) junto dos dois módulos de diagramação. Eles cuidam da memória local, da análise dos pixels e das edições opcionais. Siga o [procedimento por capítulo](capitulo-manga.md) para configurar os campos e revisar.
+
 ## Preparar a página
 
-Use [manga.mjs](../tools/manga.mjs) com Node.js 18 ou superior. Em uma pasta separada com cópias de manga.mjs e effects.mjs, instale as dependências se autorizado. O compositor simples de imagens continua disponível sem esses pacotes.
+Use [manga.mjs](../tools/manga.mjs) com Node.js 18 ou superior. Em uma pasta separada com cópias de todos os módulos .mjs de diagramação, instale as dependências se autorizado. O compositor simples de imagens continua disponível sem esses pacotes.
 
 ```powershell
 npm install --no-save --package-lock=false "@napi-rs/canvas@0.1.100" jszip@3.10.1

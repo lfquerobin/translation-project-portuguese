@@ -1,3 +1,6 @@
+import { background,frames,isolate,rank } from './art.mjs';
+import { configure,download,reader } from './studio.mjs';
+import { editions } from './editions.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -60,17 +63,19 @@ function detect(p,W,H) {
   return result;
 }
 
-function paint(p,W,H,mask,r) {
+function paint(p,W,H,mask,r,selected,guard) {
   const [x,y,w,h]=rect(mask,W,H);
+  const fill=selected && background(p,W,selected,r.inverse);
   if (r.repair) check(x>0 && y>0 && x+w<W && y+h<H, 'O reparo precisa de borda');
   for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) {
     const k=j*W+i;
+    if (guard[k] || selected && !selected.has(k)) continue;
     if (!r.repair && !r.inverse && light(p,k)>250) continue;
     for (let c=0;c<3;c++) {
       const v=(a,b)=>p[4*(b*W+a)+c];
       const u=(i-x+1)/(w+1), f=(j-y+1)/(h+1);
       p[4*k+c]=r.repair ? ((1-u)*v(x-1,j)+u*v(x+w,j)+(1-f)*v(i,y-1)+f*v(i,y+h))/2
-                        : r.inverse ? 0 : 255;
+                        : fill ? fill[c] : r.inverse ? 0 : 255;
     }
   }
 }
@@ -108,6 +113,8 @@ function fit(ctx,p,W,r,book) {
         (Number.isFinite(r.padding) && r.padding>=0 && r.padding<.5)), 'Tamanho inválido');
   const target=(r.caps??caps) ? r.text.toUpperCase() : r.text;
   const words=target.trim().split(/ +/u);
+  if(r.lines) check(r.lines.join(' ')===r.text,'lines');
+  const breaks=r.lines?.slice(0,-1).map((_,i)=>r.lines.slice(0,i+1).join(' ').split(/ +/).length);
   const angle=r.angle??0;
   check(Number.isFinite(angle) && Math.abs(angle)<=90,'Ângulo inválido');
   const rad=angle*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
@@ -144,6 +151,7 @@ function fit(ctx,p,W,r,book) {
         const ideal=limit*((r.oval??oval) ? 1-.26*((2*j+1-n)/n)**2 : 1);
         for(const [start,state] of states) {
           for(let end=start+1;end<=words.length-(n-j-1);end++) {
+            if(breaks && (n!==breaks.length+1 || end!==(breaks[j]??words.length))) continue;
             const str=words.slice(start,end).join(' '), m=metrics(str);
             if(m.width>limit && !(angle && n===1 && end===words.length)) {
               if(angle && n===1) continue;
@@ -155,6 +163,12 @@ function fit(ctx,p,W,r,book) {
             if(end<words.length && /^(de|da|do|o|a|um|uma|pra|que|e|em|com|por)$/iu.test(words[end-1])) score+=.45;
             if(end===start+1 && n>1 && str.length<=3 && !/[!?…]/.test(str)) score+=.4;
             if(/[.!?…]$/.test(str)) score-=.07;
+            if(book.smart && end<words.length) {
+              const pair=words.slice(end-1,end+1).join(' ');
+              if(/^(o que|por que|se eu|vai fazer|a gente|não sei|de novo|pra mim)$/iu.test(pair)) score+=1;
+              if(/[,!?…:]$/.test(str)) score-=.52;
+              if(/^(mas|então|ou|porque)$/iu.test(words[end])) score-=.18;
+            }
             if(next.has(end) && next.get(end).score<=score) continue;
             const line={str,x:cx+m.dx,y:mid+(m.asc-m.desc)/2,
               bounds:[cx-m.width/2,mid-step/2,m.width,step]};
@@ -181,8 +195,8 @@ function fit(ctx,p,W,r,book) {
       if(plan && Number.isFinite(plan.score) && (!best||plan.score<best.score)) best=plan;
     }
     if(best) {
-      const score=best.score+5*(max-size)/max;
-      if(!chosen || score<chosen.score) chosen={family,weight,italic,size,lines:best.lines,score};
+      const score=best.score+(book.smart?9:5)*(max-size)/max;
+      if(!chosen || score<chosen.score) chosen={max,family,weight,italic,size,lines:best.lines,score};
     }
     if(chosen && size<chosen.size*.86) break;
   }
@@ -206,6 +220,33 @@ async function compose(page,book,base) {
   const p=raw.data, used=[], masks=[], report=[], captions=[], layers=[];
   const before=new Uint32Array(p.buffer,p.byteOffset,W*H).slice();
   const allowed=new Uint8Array(W*H);
+  const guard=book.smart || page.protect ? frames(p,W,H,page.protect,rect) : new Uint8Array(W*H);
+  const checks=[];
+  const scan=async stage=>{
+    if(!book.read) return;
+    for(const [i,r] of page.regions.entries()) {
+      if(r.keep || r.ocr===false) continue;
+      const box=rect(r.ocrBox??r.effect?.area??r.box,W,H);
+      const audit=checks[i]??={};
+      if(!r.effect && !r.ocrBox) {
+        const [x,y,w,h]=box;
+        const clip=createCanvas(w,h),brush=clip.getContext('2d');
+        brush.fillStyle=r.inverse?'black':'white';
+        brush.fillRect(0,0,w,h);
+        for(const m of r.masks) {
+          const [a,b,u,v]=rect(m,W,H);
+          brush.drawImage(canvas,a,b,u,v,a-x,b-y,u,v);
+        }
+        if(r.inverse) {
+          const data=brush.getImageData(0,0,w,h);
+          for(let k=0;k<data.data.length;k++) if(k%4!==3) data.data[k]=255-data.data[k];
+          brush.putImageData(data,0,0);
+        }
+        audit[stage]=await book.read(clip,[0,0,w,h]);
+      } else audit[stage]=await book.read(canvas,box);
+    }
+  };
+  await scan('source');
   for (const [i,r] of page.regions.entries()) {
     const text=esc(r.text);
     check(r.keep===undefined || typeof r.keep==='boolean','Região inválida');
@@ -216,10 +257,20 @@ async function compose(page,book,base) {
     const [x,y,w,h]=r.box;
     for(let row=y;row<y+h;row++) allowed.fill(1,row*W+x,row*W+x+w);
     check(Array.isArray(r.masks)&&r.masks.length,'Faltam máscaras');
+    const union=new Set();
+    if(r.isolate??book.smart) for(const box of r.masks) {
+      const [l,t,u,v]=rect(box,W,H);
+      for(let b=t;b<t+v;b++) for(let a=l;a<l+u;a++) union.add(b*W+a);
+    }
     for (const m of r.masks) {
       rect(m,W,H);
       check(!masks.some(k=>k.i!==i && overlaps(m,k.m)), 'Máscaras sobrepostas');
-      masks.push({i,m}); paint(p,W,H,m,r);
+      masks.push({i,m});
+      const mask=(r.isolate??book.smart) && !r.repair ? isolate(p,W,H,m,r.inverse,guard,union) : null;
+      const info=checks[i]??={};
+      info.protected=(info.protected??0)+(mask?.kept??0);
+      info.selected=(info.selected??0)+(mask?.selected.size??m[2]*m[3]);
+      paint(p,W,H,m,r,mask?.selected,guard);
       const [left,top,width,height]=m;
       for(let row=top;row<top+height;row++) allowed.fill(1,row*W+left,row*W+left+width);
     }
@@ -230,16 +281,28 @@ async function compose(page,book,base) {
     const plate=page.plate ? (await openPage(resolve(base,page.plate))).raw : null;
     for(const [i,r] of page.regions.entries()) {
       if(!r.effect) continue;
-      const effect=prepareEffect(r,book,raw,before,allowed,owner,i+1,rect,plate);
+      const effect=prepareEffect(r,book,raw,before,allowed,owner,i+1,rect,plate,guard);
       effects.push(effect);
       report.push(effect.report);
     }
   }
   ctx.putImageData(raw,0,0);
+  await scan('clean');
+  for(const [i,r] of page.regions.entries()) if(!r.keep && !r.effect) {
+    const info=checks[i];
+    const current=new Uint32Array(p.buffer,p.byteOffset,W*H);
+    let residual=0, changed=0;
+    for(const [x,y,w,h] of r.masks) for(let b=y;b<y+h;b++) for(let a=x;a<x+w;a++) {
+      const k=b*W+a;
+      if((r.inverse?light(p,k)>128:light(p,k)<128)) residual++;
+      if(before[k]!==current[k]) changed++;
+    }
+    Object.assign(info,{residual,changed,review:!!(residual || info.clean?.japanese || !changed)});
+  }
   const clean=canvas.toBuffer('image/png').toString('base64');
   for(const [i,r] of page.regions.entries()) {
     if(r.keep || r.effect) continue;
-    const {family,weight,italic,size,lines}=fit(ctx,p,W,r,book);
+    const {max,family,weight,italic,size,lines}=fit(ctx,p,W,r,book);
     ctx.fillStyle=r.inverse?'#ffffff':'#000000';
     const [a,b,w,h]=r.box, cx=a+w/2,cy=b+h/2, angle=r.angle??0;
     ctx.save();
@@ -255,7 +318,11 @@ async function compose(page,book,base) {
     }
     ctx.restore();
     layers.push('</g>');
-    report.push({index:i+1,family,size,angle,role:r.role??'dialogue',lines});
+    const density=lines.reduce((s,l)=>s+l.bounds[2]*l.bounds[3],0)/(w*h);
+    const variation=book.variation??.15;
+    check(variation>=0 && variation<=1,'variation');
+    if(book.smart && size<max*(1-variation) && !r.exception) throw Error('variation '+r.text);
+    report.push({index:i+1,family,size,max,density,angle,role:r.role??'dialogue',lines});
   }
   for(const effect of effects) {
     ctx.drawImage(effect.layer,effect.x,effect.y);
@@ -269,8 +336,13 @@ async function compose(page,book,base) {
   let changed=0;
   for(let k=0;k<before.length;k++) {
     if(before[k]===after[k]) continue;
+    check(!guard[k],'protected '+k%W+','+Math.floor(k/W));
     check(allowed[k] || owner[k], 'Fora da página');
     changed++;
+  }
+  for(const item of report) {
+    item.audit=checks[item.index-1];
+    if(item.audit && item.role==='effect') item.audit.review=item.audit.clean?.japanese;
   }
   report.sort((a,b)=>a.index-b.index);
   let mask;
@@ -282,14 +354,22 @@ async function compose(page,book,base) {
     brush.putImageData(preview,0,0);
     mask=map.toBuffer('image/png');
   }
-  return {png:canvas.toBuffer('image/png'),mask,svg,changed,report,original,captions:captions.join('')};
+  return {W,H,png:canvas.toBuffer('image/png'),mask,svg,changed,report,original,captions:captions.join('')};
 }
 
-async function main([mode,file,out]) {
+async function main([mode,file,out,models,direction]) {
+  if(mode==='pack' && file) return download(file);
   check(['detect','build'].includes(mode) && file && out, 'Uso: node manga.mjs detect IMAGEM NOVO.json | build LIVRO.json PASTA_NOVA');
   if(mode==='detect') {
-    const {W,H,raw}=await openPage(file);
-    writeFileSync(out,JSON.stringify(detect(raw.data,W,H),null,2),{flag:'wx'});
+    const {W,H,raw,canvas}=await openPage(file);
+    const candidates=rank(detect(raw.data,W,H),W,H,direction!=='ltr');
+    if(models && models!=='-') {
+      const ocr=await reader({ocr:{dir:models,horizontal:direction==='ltr'}},process.cwd());
+      try {
+        for(const r of candidates) r.ocr=await ocr.read(canvas,r.masks[0]);
+      } finally { await ocr.stop(); }
+    }
+    writeFileSync(out,JSON.stringify(candidates,null,2),{flag:'wx'});
     return;
   }
   const book=JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -305,12 +385,17 @@ async function main([mode,file,out]) {
   const audit=[];
   mkdirSync(out);
   function save(name,data){ writeFileSync(join(out,name),data,{flag:'wx'}); }
+  configure(book,dirname(resolve(file)),GlobalFonts,save);
+  const ocr=await reader(book,dirname(resolve(file))), pages=[];
+  book.read=ocr.read;
+  try {
   for(const [i,page] of book.pages.entries()) {
     const id=String(i+1).padStart(4,'0');
     let result;
     try { result=await compose(page,book,dirname(resolve(file))); }
     catch(e){ throw Error(id+' — '+e.message); }
     const {png,svg,report,captions}=result;
+    if(book.pdf || book.epub) pages.push({id,png,W:result.W,H:result.H,alt:page.regions.map(r=>esc(r.text)).join(' ')});
     const src='<img alt="'+id+'" src="'+result.original+'">';
     const label='<h2>'+id+'</h2>', list='<ol>'+captions+'</ol>';
     original+='<article>'+label+src+list+'</article>';
@@ -320,6 +405,8 @@ async function main([mode,file,out]) {
     save(id+'.png',png); save(id+'.svg',svg);
     zip.file(id+'.png',png);
   }
+   } finally { await ocr.stop?.(); }
+  await editions(book,title,pages,save);
   save('layout.json',JSON.stringify(audit,null,2));
   save('original.html',original);
   save('compare.html',proof);

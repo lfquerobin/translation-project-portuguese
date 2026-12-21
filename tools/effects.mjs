@@ -1,4 +1,5 @@
 // Efeitos usam a tinta de origem e uma camada transparente separada.
+import { texture } from './art.mjs';
 import {createRequire} from 'node:module';
 const {createCanvas, Path2D, GlobalFonts}=createRequire(import.meta.url)('@napi-rs/canvas');
 
@@ -12,7 +13,7 @@ function color(value) {
 }
 
 // Cada ponto seleciona um traço conectado. Pare se ele alcançar o desenho.
-function select(group, area, src, W, H) {
+function select(group, area, src, W, H, guard) {
   const {seeds,limit,threshold=147,grow=1}=group;
   const [x,y,w,h]=area;
   valid(Array.isArray(seeds) && seeds.length && Number.isInteger(limit) && limit>0 &&
@@ -24,13 +25,14 @@ function select(group, area, src, W, H) {
   for(const seed of seeds) {
     valid(Array.isArray(seed) && seed.length===2 && seed.every(Number.isInteger) &&
           inside(...seed) && dark(seed[1]*W+seed[0]),'Ponto fora da tinta: '+seed);
+    valid(!guard[seed[1]*W+seed[0]],'protected seed');
     pixels.add(seed[1]*W+seed[0]);
   }
   for(const k of pixels) {
     valid(pixels.size<=limit,'Tinta além do limite');
     const a=k%W;
     for(const n of [a?k-1:-1,a<W-1?k+1:-1,k-W,k+W]) {
-      if(n<0 || n>=W*H || !dark(n) || pixels.has(n)) continue;
+      if(n<0 || n>=W*H || guard[n] || !dark(n) || pixels.has(n)) continue;
       valid(inside(n%W,Math.floor(n/W)),'Traço cruza o limite');
       pixels.add(n);
     }
@@ -41,7 +43,7 @@ function select(group, area, src, W, H) {
     for(const k of edge) {
       const a=k%W;
       for(const n of [a?k-1:-1,a<W-1?k+1:-1,k-W,k+W]) {
-        if(n<0 || n>=W*H || pixels.has(n)) continue;
+        if(n<0 || n>=W*H || guard[n] || pixels.has(n)) continue;
         valid(inside(n%W,Math.floor(n/W)),'Máscara cruza o limite');
         pixels.add(n); next.push(n);
       }
@@ -122,16 +124,16 @@ function lettering(parts, text, layer, family) {
 }
 
 // Só podem mudar pixels selecionados ou cobertos pela nova inscrição.
-export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate) {
+export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,guard) {
   const {width:W,height:H,data}=raw;
   const src=new Uint8ClampedArray(before.buffer,before.byteOffset,before.byteLength);
   const {area,ink,parts}=r.effect;
   const [x,y,w,h]=rect(area,W,H);
   valid(r.role==='effect' && !r.keep && Array.isArray(ink) && ink.length,'Faltam traços da fonte');
   const protectedAreas=(r.effect.protect??[]).map(b=>rect(b,W,H));
-  const erased=new Set();
+  const erased=new Set(), tones=[];
   for(const group of ink) {
-    const selected=select(group,area,src,W,H);
+    const selected=select(group,area,src,W,H,guard);
     const rgb=color(group.fill??'#ffffff').slice(1).match(/../g).map(v=>parseInt(v,16));
     valid([group.fill,group.sample,group.plate].filter(v=>v!==undefined).length<=1,'Amostra inválida');
     if(group.sample) valid(Array.isArray(group.sample) && group.sample.length===2 &&
@@ -149,11 +151,13 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate) 
   for(const patch of r.effect.patches??[]) {
     const [l,t,width,height]=rect(patch.box,W,H);
     const tile=patch.tile && rect(patch.tile,W,H);
+    const aligned=tile && patch.align && texture(src,W,patch.box,tile,erased);
+    if(aligned) tones.push(aligned);
     const rgb=color(patch.fill??'#ffffff').slice(1).match(/../g).map(v=>parseInt(v,16));
     for(const k of erased) {
       const a=k%W-l,b=Math.floor(k/W)-t;
       if(a<0 || b<0 || a>=width || b>=height) continue;
-      const offset=tile && ((tile[1]+b%tile[3])*W+tile[0]+a%tile[2])*4;
+      const offset=aligned ? aligned.offset(a,b) : tile && ((tile[1]+b%tile[3])*W+tile[0]+a%tile[2])*4;
       for(let c=0;c<3;c++) data[k*4+c]=tile ? src[offset+c] : rgb[c];
     }
   }
@@ -166,7 +170,7 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate) 
     if(!alpha && !erased.has(k)) continue;
     const a=k%W,b=Math.floor(k/W);
     valid(a>=x && a<x+w && b>=y && b<y+h,'Efeito fora da área: '+a+','+b);
-    valid(!allowed[k] && !owner[k],'Colisão de efeitos');
+    valid(!guard[k] && !allowed[k] && !owner[k],'Colisão de efeitos');
     if(alpha) printed++;
     valid(!protectedAreas.some(([l,t,rw,rh])=>a>=l && a<l+rw && b>=t && b<t+rh),'Colisão de efeitos');
     owner[k]=(erased.has(k)?1:0) | (alpha?2:0);
@@ -174,5 +178,5 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate) 
   valid(printed>0,'Inscrição vazia');
   const crop=createCanvas(w,h);
   crop.getContext('2d').drawImage(layer,x,y,w,h,0,0,w,h);
-  return {layer:crop,x,y,svg,report:{index,role:'effect',text:r.text,area,erased:erased.size,printed}};
+  return {layer:crop,x,y,svg,report:{index,role:'effect',text:r.text,area,tones,erased:erased.size,printed}};
 }
