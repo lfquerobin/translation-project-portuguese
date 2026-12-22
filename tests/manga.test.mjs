@@ -251,3 +251,20 @@ test('restaura com fundo, amostra de textura e fonte instalada',t=>{
   delete effect.patches;
   run('offset');
 });
+
+test("Alinha falas com acentos e contorno assimétrico",t=>{
+  const {cwd,region,run}=fixture(t);
+  const c=createCanvas(200,280), ctx=c.getContext('2d');
+  ctx.fillStyle='white'; ctx.fillRect(0,0,200,280);
+  ctx.fillStyle='black'; ctx.fillRect(20,80,38,42); ctx.fillRect(85,100,20,40);
+  writeFileSync(join(cwd,'page.png'),c.toBuffer('image/png'));
+  const lines=['É…','VOCÊ','AQUI?'];
+  Object.assign(region,{text:lines.join(' '),lines,size:24,min:24});
+  run('axis');
+  const result=JSON.parse(readFileSync(join(cwd,'axis','layout.json')))[0].report[0].lines;
+  assert.deepEqual(result.map(l=>l.str),lines);
+  const [a,b,d]=result;
+  assert.ok(Math.abs((b.y-a.y)-(d.y-b.y))<1e-6);
+  for(const {bounds:[x,,w]} of result) assert.ok(Math.abs(x+w/2-100)<1e-6);
+  assert.ok(a.bounds[0]>=58);
+});

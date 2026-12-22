@@ -143,10 +143,12 @@ function fit(ctx,p,W,r,book) {
     let best;
     for (let n=1;n<=Math.min(words.length,Math.floor((h-2*margin)/step));n++) {
       if (best && n>best.lines.length+1) break;
+      const bands=[];
       let states=new Map([[0,{score:0,lines:[]}]]);
       for(let j=0;j<n && states.size;j++) {
         const mid=y+h/2+(j-(n-1)/2)*step;
         const [l,u]=span(p,W,r,mid-step/2,mid+step/2,margin);
+        bands.push([l,u]);
         const limit=u-l, next=new Map();
         const ideal=limit*((r.oval??oval) ? 1-.26*((2*j+1-n)/n)**2 : 1);
         for(const [start,state] of states) {
@@ -178,6 +180,26 @@ function fit(ctx,p,W,r,book) {
         states=next;
       }
       const plan=states.get(words.length);
+      if(plan && !angle && n>1 && role!=='effect') {
+        // Mantenha cada glifo na faixa já conferida contra o contorno.
+        const ink=plan.lines.map(line=>metrics(line.str));
+        const low=Math.max(...ink.map(m=>m.asc))-step/2;
+        const high=step/2-Math.max(...ink.map(m=>m.desc));
+        const offset=Math.min(high,Math.max(low,(ink[0].asc-ink.at(-1).desc)/2));
+        const spans=plan.lines.map(({bounds:[,,width]},i)=>{
+          const [left,right]=bands[i];
+          return [left+width/2,right-width/2];
+        });
+        const left=Math.max(...spans.map(s=>s[0]));
+        const right=Math.min(...spans.map(s=>s[1]));
+        const center=left<=right ? Math.max(left,Math.min(right,x+w/2)) : (left+right)/2;
+        plan.lines.forEach((line,i)=>{
+          const [lo,hi]=spans[i], axis=Math.max(lo,Math.min(hi,center));
+          line.x=axis+ink[i].dx;
+          line.bounds[0]=axis-line.bounds[2]/2;
+          if(low<=high) line.y=line.bounds[1]+step/2+offset;
+        });
+      }
       if(plan && angle) {
         for (const line of plan.lines) {
           const [a,b,c,d]=line.bounds;
