@@ -100,7 +100,7 @@ Para retículas, use uma amostra intacta em `effect.patches[].tile` com `align: 
 
 Em partes com fonte, o padrão `fit: "contain"` preserva a proporção e reserva o contorno em pixels dentro do quadro antes da rotação. Ajuste `weight` de 100 a 900 em passos de 100 e `italic` conforme a direção do gesto. Confira `lettering` na prova. Se o efeito ficar pequeno, amplie o quadro ou divida o som em partes. Reserve `fit: "stretch"` para deformação intencional ou reprodução do ajuste anterior. Para traços claros em preto, use `inverse: true` no grupo de tinta, com preenchimento preto por padrão, e defina `fill` branco e `edge` preto na nova inscrição.
 
-Mantenha [effects.mjs](../tools/effects.mjs) ao lado de manga.mjs. Leia o quadro todo antes de separar os caracteres. Identifique o que produz o som ou se a escrita indica movimento, pausa ou reação. Traduza o efeito pelo ritmo e pela intensidade no contexto. Confira repetições uma a uma. Preserve a posição, o peso, a inclinação, o afilamento das pontas, o contorno e a progressão do tamanho. Mantenha a mesma leitura na legenda e na camada localizada.
+Mantenha [effects.mjs](../tools/effects.mjs) ao lado de manga.mjs. Leia o quadro todo antes de separar os caracteres. Identifique o que produz o som ou se a escrita indica movimento, pausa ou reação. Traduza o efeito pelo ritmo e pela intensidade no contexto. Confira repetições uma a uma. Preserve a posição, o peso, a inclinação, o afilamento das pontas, o contorno e a progressão do tamanho. Mantenha a mesma leitura no roteiro e na camada localizada.
 
 Na ficha, substitua `keep` por `effect`. As coordenadas abaixo são ilustrativas. Escolha os pontos na página real em resolução integral.
 
@@ -118,3 +118,22 @@ Na ficha, substitua `keep` por `effect`. As coordenadas abaixo são ilustrativas
    - Em `effect.protect`, liste retângulos em pixels que esse efeito não pode tocar, como olhos e bordas de quadros. Uma interseção interrompe a montagem.
 3. A concatenação dos textos em `parts` deve reproduzir `text`. Escolha `font` instalada e `frame` [esquerda,topo,largura,altura] antes da rotação `angle` em graus. Para letras desenhadas à mão, use `path` em pixels absolutos com comandos M, L, Q, C e Z. Use `stroke` em pixels para traços abertos ou omita para formas preenchidas. `fill`, `edge` e `outline` controlam a tinta, a cor e a largura do contorno. Confira o texto de cada desenho, inclusive a pontuação.
 4. Compare o original, o fundo limpo incorporado ao SVG e o PNG. Confira retículas, linhas, sobreposições, resíduos de caracteres e legibilidade. Verifique em `layout.json` a contagem dos pixels selecionados e impressos por efeito. Cada página com efeitos ganha uma prova transparente `NNNN.effects.png`. Vermelho indica a remoção, azul a nova inscrição e violeta a sobreposição. Essa prova fica fora do CBZ. A contagem não certifica a reconstrução da arte oculta. Reabra o CBZ e confira a sequência. Mantenha notas de restauração fora da leitura.
+
+## Sem legendas
+
+Use `"inArt":true` na raiz da ficha para páginas localizadas sem rodapé. O compilador recusa `keep:true` nesse modo. Não transforme um efeito difícil em legenda silenciosamente. A página de comparação omite a lista. O HTML de originais continua sendo uma referência separada, com o roteiro. Entregue o PNG ou CBZ localizado para leitura sem texto externo.
+
+1. Marque cada ocorrência, inclusive repetições. Distingua voz, impacto, movimento, silêncio e pausa. Preserve escala relativa, direção, intensidade e ritmo. Resolva os efeitos no quadro em que ocorrem. Só para pontuação já idêntica use `{"source":"……","text":"……","unchanged":true}`.
+2. Prefira substituir a tinta. Em fundo simples, importe `proposeInk` de `effects.mjs` e chame `proposeInk(rgba,W,H,[x,y,w,h])` com RGBA de oito bits. A proposta exclui componentes que tocam a borda. Confira `edge` e cada traço antes de passar o `group` revisado em `effect.ink`. Se vier nulo, refaça a seleção. A caixa pode conter linhas do desenho. A proposta não distingue semântica. Em fundo complexo, use pontos e remendos ou uma base restaurada e verificada.
+3. Se a inscrição dividir traços com a arte e a substituição for insegura, componha o som traduzido em área livre junto à ação. Registre a razão e confira a leitura na página inteira. Este modo mantém o original visível e abre um alerta individual. Se o pedido exigir remoção total, use `"inArt":"replace"` para bloquear também esse recurso e prepare uma máscara ou base corrigida. A trava verifica a ficha, não detecta escrita omitida.
+4. Use `fit:"inside"` com texto de fonte simples para incluir rotação e contorno no espaço disponível. Preserve a proporção. Se ficar pequeno, ajuste a área ou divida em partes. O exemplo abaixo mantém o traçado original. Troque as coordenadas por medidas reais da página.
+
+```json
+{"source":"ドン","text":"BUM!","role":"effect","effect":{
+  "mode":"inline","reason":"O traço cruza o rosto. Há espaço livre junto ao impacto.",
+  "area":[410,300,128,70],
+  "parts":[{"text":"BUM!","frame":[410,300,128,70],"fit":"inside","angle":-12,"outline":3}]
+}}
+```
+
+Revise a página sem roteiro. Confira sobras, máscaras, traços protegidos, glifos, ritmo e colisões. No relatório, separe substituição, inscrição dupla e pontuação mantida. Um alerta por tinta residual pode ser um contorno intencional. Compare o original, a base limpa e o resultado antes de justificar cada decisão.

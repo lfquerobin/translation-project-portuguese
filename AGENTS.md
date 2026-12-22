@@ -25,7 +25,7 @@ Use `Referências/` conforme houver material auxiliar local. Para automatizar o 
 
 Para fontes em TXT, Markdown, HTML, XHTML, DOCX, ODT, PPTX, PDF, EPUB, SRT ou VTT, consulte a [leitura de documentos](docs/documentos.md). Reúna os fragmentos de formatação antes da leitura e confira no arquivo original o que ficou fora da extração.
 
-Para balões de mangá, [onomatopeias na arte](docs/manga.md#onomatopeias-na-arte), fontes, comparação visual e CBZ, siga os [perfis de diagramação](docs/manga.md) e o [fluxo visual](docs/visual-pipeline.md).
+Para balões de mangá, [onomatopeias na arte](docs/manga.md#onomatopeias-na-arte), fontes, comparação visual e CBZ, siga os [perfis de diagramação](docs/manga.md) e o [fluxo visual](docs/visual-pipeline.md). Em páginas localizadas, prefira a substituição das onomatopeias na arte. Sem legendas, exija `inArt` e audite cada efeito preservado conforme o [procedimento](docs/manga.md#sem-legendas).
 
 Para imagens avulsas, mangás e páginas digitalizadas, siga os [modos de tradução de imagens](docs/imagens.md). Pergunte se querem páginas localizadas, arte original com tradução abaixo, ambas ou só texto quando isso estiver em aberto. “Gere novas imagens traduzidas” pede cópias com diagramação local sobre a arte original. Não use gerador de imagens, preenchimento generativo ou redesenho sem pedido explícito desse método. Exija a conferência visual e técnica das cópias antes da entrega. Compare cada coluna da fonte com a máscara, procure resíduos no fundo limpo e leia as quebras no tamanho de leitura. Resolva os alertas de retícula e confira a proporção das onomatopeias.
 

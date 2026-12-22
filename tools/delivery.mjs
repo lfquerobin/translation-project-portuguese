@@ -76,10 +76,11 @@ function pending(file,out) {
     const regions = book.pages[i].regions;
     check(page.outsideRegions === 0 && page.report.length === regions.length, 'Prova incompleta');
     if (book.delivery.mode === 'original') continue;
-    check(page.changedPixels > 0 || regions.every(r => r.keep), 'Página sem localização');
+    check(page.changedPixels > 0 || regions.every(r => r.keep || r.unchanged), 'Página sem localização');
     for (const item of page.report) {
       if (item.keep || item.optimization?.review || item.audit?.review || item.audit?.clean?.japanese) {
         alerts.push({page:page.id,region:item.index,keep:!!item.keep,
+          ...(item.mode==='inline'?{inline:true,reason:item.reason}:{}),
           ...(item.optimization?.review ? {warnings:item.optimization.warnings} : {}),
           ...(item.audit?.toneReview ? {toneReview:true} : {}),
           residual:item.audit?.residual ?? null,ocr:item.audit?.clean?.text ?? '',resolution:''});

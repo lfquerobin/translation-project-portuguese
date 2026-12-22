@@ -176,9 +176,10 @@ function lettering(parts, text, layer, family, style) {
         part.frame[2]>0 && part.frame[3]>0 && stroke===0,'Quadro de efeito inválido');
       const [x,y,w,h]=part.frame;
       const {weight=style.weight??900,italic=style.italic??false,fit='contain'}=part;
-      valid(['contain','stretch'].includes(fit) && typeof italic==='boolean' &&
+      valid(['contain','stretch','inside'].includes(fit) && typeof italic==='boolean' &&
         Number.isInteger(weight) && weight>=100 && weight<=900 && weight%100===0,
         'Estilo de efeito inválido');
+      valid(fit!=='inside' || !advanced,'inside.vector');
       if(advanced) {
         const radius=outline+(outer?.width??0);
         const {shape,scale}=vectorGlyphs(part,font,weight,italic,radius);
@@ -196,7 +197,14 @@ function lettering(parts, text, layer, family, style) {
         const ih=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
         valid(iw>0 && ih>0 && Number.isFinite(iw+ih),'Glifo ausente');
         let sx=w/iw, sy=h/ih;
-        if(fit==='contain') {
+        if(fit==='inside') {
+          const theta=angle*Math.PI/180, c=Math.abs(Math.cos(theta)), s=Math.abs(Math.sin(theta));
+          const gap=2*(outline+1)*(c+s);
+          const scale=Math.min((w-gap)/(iw*c+ih*s),(h-gap)/(ih*c+iw*s));
+          valid(scale>0,'inside.frame');
+          sx=sy=scale;
+          halo=outline/scale;
+        } else if(fit==='contain') {
           // Reserve o halo no quadro em pixels da página antes da rotação.
           const scale=Math.min((w-2*outline)/iw,(h-2*outline)/ih);
           valid(scale>0,'Contorno maior que o quadro');
@@ -240,9 +248,13 @@ function lettering(parts, text, layer, family, style) {
 export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,guard) {
   const {width:W,height:H,data}=raw;
   const src=new Uint8ClampedArray(before.buffer,before.byteOffset,before.byteLength);
-  const {area,ink,parts}=r.effect;
+  const {area,ink=[],parts,mode='replace'}=r.effect;
+  const inline=mode==='inline';
+  valid(inline || mode==='replace','effect.mode');
+  if(inline) valid(!ink.length && !r.effect.patches && book.inArt!=='replace' &&
+    typeof r.effect.reason==='string' && r.effect.reason.trim(),'inline.reason');
   const [x,y,w,h]=rect(area,W,H);
-  valid(r.role==='effect' && !r.keep && Array.isArray(ink) && ink.length,'Faltam traços da fonte');
+  valid(r.role==='effect' && !r.keep && Array.isArray(ink) && (inline || ink.length),'Faltam traços da fonte');
   const protectedAreas=(r.effect.protect??[]).map(b=>rect(b,W,H));
   const erased=new Set(), tones=[];
   for(const group of ink) {
@@ -285,7 +297,7 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,g
     if(!alpha && !erased.has(k)) continue;
     const a=k%W,b=Math.floor(k/W);
     valid(a>=x && a<x+w && b>=y && b<y+h,'Efeito fora da área: '+a+','+b);
-    valid(!guard[k] && !allowed[k] && !owner[k],'Colisão de efeitos');
+    valid(!guard[k] && !allowed[k] && !owner[k],'Colisão de efeitos'+' '+index+' '+a+','+b);
     if(alpha) printed++;
     valid(!protectedAreas.some(([l,t,rw,rh])=>a>=l && a<l+rw && b>=t && b<t+rh),'Colisão de efeitos');
     owner[k]=(erased.has(k)?1:0) | (alpha?2:0);
@@ -293,6 +305,37 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,g
   valid(printed>0,'Inscrição vazia');
   const crop=createCanvas(w,h);
   crop.getContext('2d').drawImage(layer,x,y,w,h,0,0,w,h);
-  return {layer:crop,x,y,svg,report:{index,role:'effect',text:r.text,area,tones,lettering:styles,erased:erased.size,printed}};
+  return {layer:crop,x,y,svg,report:{index,role:'effect',mode,reason:r.effect.reason,text:r.text,area,tones,lettering:styles,erased:erased.size,printed}};
 }
 
+// Preflight only. Inspect skipped components and the proposed seeds before printing.
+export function proposeInk(rgba,W,H,box,{threshold=196,inverse=false,minPixels=3}={}) {
+  valid(Number.isInteger(W)&&W>0&&Number.isInteger(H)&&H>0&&rgba?.length===4*W*H &&
+    Array.isArray(box)&&box.length===4&&box.every(Number.isInteger),'proposeInk.box');
+  const [x,y,w,h]=box;
+  valid(x>=0&&y>=0&&w>=3&&h>=3&&x+w<=W&&y+h<=H&&typeof inverse==='boolean'&&
+    Number.isInteger(minPixels)&&minPixels>0&&Number.isInteger(threshold)&&threshold>0&&threshold<255,'proposeInk.options');
+  const field=new Uint8Array(w*h),queue=new Int32Array(w*h),seeds=[];
+  for(let i=0;i<field.length;i++) {
+    const k=4*((y+Math.floor(i/w))*W+x+i%w);
+    const l=rgba[k]*3+rgba[k+1]*6+rgba[k+2];
+    field[i]=inverse?l>=threshold*10:l<=threshold*10;
+  }
+  let limit=0,edge=0;
+  for(let i=0;i<field.length;i++) {
+    if(!field[i]) continue;
+    queue[0]=i;field[i]=0;
+    let border=false,n=1;
+    for(let j=0;j<n;j++) {
+      const k=queue[j],a=k%w;
+      if(!a||a===w-1||k<w||k>=w*(h-1)) border=true;
+      for(const t of [a?k-1:-1,a<w-1?k+1:-1,k-w,k+w])
+        if(field[t]) {field[t]=0;queue[n++]=t;}
+    }
+    if(border) {edge+=n;continue;}
+    if(n<minPixels) continue;
+    seeds.push([x+i%w,y+Math.floor(i/w)]);
+    limit+=n;
+  }
+  return {edge,review:true,group:limit?{seeds,limit,inverse,threshold,grow:1}:null};
+}

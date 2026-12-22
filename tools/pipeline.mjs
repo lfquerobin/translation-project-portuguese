@@ -70,7 +70,7 @@ export async function main([mode,file,out,models,direction]) {
     const src='<img alt="'+id+'" loading="lazy" src="'+picture+'">';
     const label='<h2>'+id+'</h2>', list='<ol>'+captions+'</ol>';
     original+='<article>'+label+src+list+'</article>';
-    proof+=label+'<section>'+src+'<img alt="'+id+'" src="'+id+'.png"></section>'+list;
+    proof+=label+'<section>'+src+'<img alt="'+id+'" src="'+id+'.png"></section>'+(book.inArt && book.delivery?.mode!=='original'?'':list);
     audit.push({id,changedPixels:result.changed,outsideRegions:0,report});
     for(const [suffix,data] of Object.entries(result.layerFiles??{})) save(id+'.'+suffix,data);
     if(result.mask) save(id+'.effects.png',result.mask);

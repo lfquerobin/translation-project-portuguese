@@ -1,3 +1,4 @@
+import {fontAt} from './typography.mjs';
 import {fit} from './optimizer.mjs';
 import {restore} from './restoration.mjs';
 import { background,frames,isolate,repairField } from './art.mjs';
@@ -89,10 +90,18 @@ export async function compose(page,book,base) {
   const allowed=new Uint8Array(W*H);
   const guard=book.delivery || book.smart || page.protect ? frames(p,W,H,page.protect,rect) : new Uint8Array(W*H);
   const checks=[];
+  const direct=book.inArt && book.delivery?.mode!=='original';
+  check([undefined,false,true,'replace'].includes(book.inArt),'inArt');
+  const punctuation=r=>r.unchanged===true && typeof r.source==='string' &&
+    /^[!?…！？‼。．.]+$/u.test(r.source) && r.text===r.source && !r.keep && !r.effect;
+  for(const [i,r] of page.regions.entries()) {
+    if(r.unchanged!==undefined) check(punctuation(r),'unchanged '+(i+1));
+    if(direct) check(!r.keep,'inArt '+(i+1)+' '+r.text);
+  }
   const scan=async stage=>{
     if(!book.read) return;
     for(const [i,r] of page.regions.entries()) {
-      if(r.keep || r.ocr===false) continue;
+      if(r.keep || r.unchanged || r.ocr===false) continue;
       const box=rect(r.ocrBox??r.effect?.area??r.box,W,H);
       const audit=checks[i]??={};
       if(!r.effect && !r.ocrBox) {
@@ -118,6 +127,7 @@ export async function compose(page,book,base) {
     const text=esc(r.text);
     check(r.keep===undefined || typeof r.keep==='boolean','Região inválida');
     captions.push('<li>'+text+'</li>');
+    if (r.unchanged) { report.push({index:i+1,unchanged:true,text:r.text}); continue; }
     if (r.keep) { report.push({index:i+1,keep:true,text:r.text}); continue; }
     if(r.effect) continue;
     rect(r.box,W,H);
@@ -144,19 +154,22 @@ export async function compose(page,book,base) {
     }
   }
   const effects=[], owner=new Uint8Array(W*H);
+  const reserved=direct ? new Uint8Array(W*H) : allowed;
+  if(direct) for(const {m:[x,y,w,h]} of masks)
+    for(let row=y;row<y+h;row++) reserved.fill(1,row*W+x,row*W+x+w);
   if(page.regions.some(r=>r.effect)) {
     const {prepareEffect}=await import('./effects.mjs');
     const plate=page.plate ? (await openPage(resolve(base,page.plate))).raw : null;
     for(const [i,r] of page.regions.entries()) {
       if(!r.effect) continue;
-      const effect=prepareEffect(r,book,raw,before,allowed,owner,i+1,rect,plate,guard);
+      const effect=prepareEffect(r,book,raw,before,reserved,owner,i+1,rect,plate,guard);
       effects.push(effect);
       report.push(effect.report);
     }
   }
   ctx.putImageData(raw,0,0);
   await scan('clean');
-  for(const [i,r] of page.regions.entries()) if(!r.keep && !r.effect) {
+  for(const [i,r] of page.regions.entries()) if(!r.keep && !r.unchanged && !r.effect) {
     const info=checks[i];
     const current=new Uint32Array(p.buffer,p.byteOffset,W*H);
     let residual=0, changed=0;
@@ -169,7 +182,7 @@ export async function compose(page,book,base) {
   }
   const clean=canvas.toBuffer('image/png').toString('base64');
   for(const [i,r] of page.regions.entries()) {
-    if(r.keep || r.effect) continue;
+    if(r.keep || r.unchanged || r.effect) continue;
     const {max,family,weight,italic,size,lines,optimization}=fit(ctx,p,W,r,book);
     ctx.fillStyle=r.inverse?'#ffffff':'#000000';
     const [a,b,w,h]=r.box, cx=a+w/2,cy=b+h/2, angle=r.angle??0;
@@ -191,6 +204,21 @@ export async function compose(page,book,base) {
     check(variation>=0 && variation<=1,'variation');
     if(book.smart && size<max*(1-variation) && !r.exception) throw Error('variation '+r.text);
     report.push({index:i+1,family,weight,italic,optimization,size,max,density,angle,role:r.role??'dialogue',lines});
+  }
+  if(direct && effects.length) {
+    const ink=createCanvas(W,H), pen=ink.getContext('2d');
+    for(const item of report) {
+      if(!item.lines) continue;
+      const [x,y,w,h]=page.regions[item.index-1].box;
+      pen.save();
+      pen.font=fontAt(item);
+      pen.translate(x+w/2,y+h/2);pen.rotate(item.angle*Math.PI/180);pen.translate(-x-w/2,-y-h/2);
+      for(const l of item.lines) pen.fillText(l.str,l.x,l.y);
+      pen.restore();
+    }
+    const pixels=pen.getImageData(0,0,W,H).data;
+    for(let k=0;k<owner.length;k++) if(owner[k] && pixels[4*k+3])
+      throw Error('effect.dialogue '+k%W+','+Math.floor(k/W));
   }
   for(const effect of effects) {
     ctx.drawImage(effect.layer,effect.x,effect.y);
@@ -219,10 +247,10 @@ export async function compose(page,book,base) {
     item.audit=checks[item.index-1];
     if(item.role==='effect') {
       const toneReview=item.tones?.some(t=>t.review)??false;
-      if(toneReview || item.audit) {
+      if(toneReview || item.audit || item.mode==='inline') {
         item.audit??={};
         item.audit.toneReview=toneReview;
-        item.audit.review=!!(toneReview || item.audit.clean?.japanese);
+        item.audit.review=!!(item.audit.review || toneReview || item.mode==='inline' || item.audit.clean?.japanese);
       }
     }
   }
