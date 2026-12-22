@@ -5,7 +5,12 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {run,propose,decide,trace} from '../tools/revision.mjs';
-const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
+const {createCanvas,GlobalFonts}=createRequire(import.meta.url)('@napi-rs/canvas');
+function latinFamily() {
+  const family=['DejaVu Sans','Liberation Sans','Arial','Noto Sans'].find(f=>GlobalFonts.families.some(v=>v.family===f));
+  assert.ok(family,'Latin test font');
+  return family;
+}
 const W=64,H=60,k=15*W+18;
 const page=()=>new Uint8ClampedArray(W*H*4).fill(255);
 const guard=()=>new Uint8Array(W*H);
@@ -91,8 +96,7 @@ test('revision / polygon isolates a stroke joined to clothing',async()=>{
 test('revision / only move a verified impression',async()=>{
   const {relocate}=await import('../tools/revision.mjs');
   const {lettering}=await import('../tools/effects.mjs');
-  const {GlobalFonts}=createRequire(import.meta.url)('@napi-rs/canvas');
-  const font=['DejaVu Sans','Liberation Sans','Arial','Noto Sans'].find(f=>GlobalFonts.families.some(v=>v.family===f));
+  const font=latinFamily();
   const region={text:'A',effect:{parts:[{text:'A',frame:[2,3,22,24],fit:'inside',outline:1}]}};
   const canvas=createCanvas(W,H),ctx=canvas.getContext('2d');
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
@@ -120,7 +124,7 @@ test('revision / binary mask, protected art, bounds and plate',()=>{
 test('revision / adaptive placement preserves text and rejects every guarded trial',async()=>{
   const {position}=await import('../tools/revision.mjs');
   const {lettering}=await import('../tools/effects.mjs');
-  const family=createRequire(import.meta.url)('@napi-rs/canvas').GlobalFonts.families[0].family;
+  const family=latinFamily();
   const region={text:'AA',effect:{parts:[{text:'AA',frame:[2,3,22,24],fit:'inside',outline:1}]}};
   const canvas=createCanvas(W,H),ctx=canvas.getContext('2d'),layer=createCanvas(W,H);
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
