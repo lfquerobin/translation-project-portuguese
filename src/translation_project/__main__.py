@@ -283,6 +283,10 @@ def main(argv=None):
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("configurar", help="prévia e preferências da obra")
     entrada = sys.argv[1:] if argv is None else argv
+    comandos.add_parser("manga", help="catálogo, prova e inspeção de mangá")
+    if entrada and entrada[0] == "manga":
+        from .manga import main as manga
+        return manga(entrada[1:])
     comandos.add_parser("novel", help="catálogo e prova de light novel")
     if entrada and entrada[0] == "novel":
         from .novel import main as novel

@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { resolve, dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = bytes => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
@@ -99,6 +100,14 @@ function main([action,file,out,path,...extra]) {
     writeFileSync(path,JSON.stringify(review,null,2),{flag:'wx'});
     console.log(JSON.stringify({status:'pending',alerts:review.alerts.length}));
     return;
+  }
+  if(json(readFileSync(file)).mangaProof) {
+    const inspector=fileURLToPath(new URL('../src/translation_project/manga.py',import.meta.url));
+    const proof=join(out,'manga-evidence.json');
+    const args=['-IBS',inspector,'--sheet',file,'--layout',join(out,'layout.json')];
+    if(existsSync(proof)) args.push('--evidence',proof);
+    const result=spawnSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'),args,{encoding:'utf8'});
+    check(result.status===0,result.error?.message || result.stderr || result.stdout || 'manga proof');
   }
   const actual = json(readFileSync(path));
   const detailed = s => typeof s === 'string' && s.trim().length >= 12;

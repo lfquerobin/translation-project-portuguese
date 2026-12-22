@@ -69,7 +69,16 @@ export async function main([mode,file,out,models,direction]) {
       save(picture,Buffer.from(result.original.split(',')[1],'base64'));
     }
     const src='<img alt="'+id+'" loading="lazy" src="'+picture+'">';
-    const label='<h2>'+id+'</h2>', list='<ol>'+captions+'</ol>';
+    let adjacent=captions;
+    if(page.retainedArt?.length && book.delivery?.mode==='both') {
+      const texts=page.regions.map(r=>r.text);
+      for(const {index,region} of page.retainedArt) {
+        check(Number.isInteger(index)&&index>0&&index<=texts.length+1,'retainedArt');
+        texts.splice(index-1,0,region.text);
+      }
+      adjacent=texts.map(t=>'<li>'+esc(t)+'</li>').join('');
+    }
+    const label='<h2>'+id+'</h2>', list='<ol>'+adjacent+'</ol>';
     original+='<article>'+label+src+list+'</article>';
     proof+=label+'<section>'+src+'<img alt="'+id+'" src="'+id+'.png"></section>'+(book.inArt && book.delivery?.mode!=='original'?'':list);
     audit.push({id,changedPixels:result.changed,outsideRegions:0,report});

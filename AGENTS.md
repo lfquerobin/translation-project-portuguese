@@ -16,6 +16,8 @@ Para um documento isolado, combine páginas e formato. Sem acesso ao arquivo, s�
 
 ## Configurar a obra
 
+Ao iniciar um mangá, consulte [as 60 escolhas](docs/manga-setup.md) com `manga --menu`. Proponha um perfil, pergunte só o que fizer diferença e mostre a prova antes de confirmar. Aplique as escolhas também ao traduzir. Não invente variantes, máscaras nem aprovações. Confira a entrega e as áreas protegidas. Mantenha obras antigas como estão até a adesão.
+
 Para light novels, use o [catálogo de 31 perguntas](docs/light-novel.md). Faça a simulação a partir de `novel --menu` e da configuração efetiva. Preserve as letras e estrelas. Aplique cada escolha relevante ao preparar o texto. Se faltar a alternativa escolhida, solicite a decisão ou produza uma variante fiel antes da entrega. Não alegue que o compositor fez uma tradução autônoma.
 
 Para um novo projeto, siga a [configuração inicial](docs/configuracao.md) antes da primeira unidade. Recupere primeiro as preferências existentes. Ofereça o modo rápido, o personalizado, a importação seletiva ou uma descrição livre. Pergunte somente o que faltar. Mostre resumo, origens e consequências antes de salvar. Trate uma exceção pontual como local. Na retomada e na delegação, aplique as escolhas vigentes da unidade sem expor material futuro. Reavalie os itens afetados antes de liberar a entrega. Preserve as dez passagens, a revisão final e a integridade da arte em qualquer perfil.

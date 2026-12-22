@@ -19,6 +19,14 @@ def _text(value, key, limit=200):
 
 
 def resolve(request: dict, project: dict, lang="pt") -> dict:
+    if isinstance(project,dict) and isinstance(request,dict):
+        conventions = _mapping(project.get("convencoes",{}),"convencoes")
+        saved = _mapping(conventions.get("configuracao",{}),"configuracao").get("settings",{})
+        groups = (saved,request.get("answers",{}),_mapping(request.get("import",{}),"import").get("keys",[]))
+        if set(request) & {"manga","manga_profile","manga_details"} or any(
+                str(k).startswith("mg:") for group in groups if isinstance(group,(list,dict)) for k in group):
+            module = runpy.run_path(str(Path(__file__).with_name("manga_setup.py")))
+            return module["resolve"](_base,request,project,lang)
     bridge = runpy.run_path(str(Path(__file__).with_name("novel_setup.py")))
     return bridge["resolve_novel"](_base, request, project, lang)
 

@@ -93,6 +93,9 @@ def impact(previous, settings):
     for key in sorted(set(previous) | set(settings)):
         if previous.get(key) != settings.get(key):
             group = next((k for k, fields in groups.items() if key in fields.split()), "editorial")
+            if key.startswith("mg:"):
+                section = key.split(":")[-1].split(".")[0]
+                group = {"1":"editorial","2":"editorial","10":"review","12":"export"}.get(section,"layout")
             if key.startswith("ln:"):
                 number = key.split(":")[-1]
                 if number.startswith("5."):
@@ -113,7 +116,7 @@ def delivery(settings):
     return result
 
 
-def project_sheet(path, settings):
+def project_sheet(path, settings, report=None):
     book = parse(path.read_bytes())
     d = delivery(settings)
     require(d.get("method") == "local" and book.get("pages"), "visual delivery required")
@@ -122,12 +125,21 @@ def project_sheet(path, settings):
             any(f != "html" for f in d["formats"]) == (d["mode"] != "original"), "delivery")
     for ext in ("epub", "pdf"):
         if ext in d["formats"]:
+            if settings.get("mg:12.1") in ("D","E"):
+                book.setdefault(ext,True)
             require(book.get(ext), f"missing {ext} options")
         else:
             book.pop(ext, None)
     book["delivery"] = d
     book["lang"] = settings["target_language"]
-    if d["mode"] != "original":
+    if "mg:profile" in settings:
+        bridge = runpy.run_path(str(Path(__file__).with_name("manga_setup.py")))
+        book, checks = bridge["compose"](book, settings)
+        if report is not None:
+            report.update(checks)
+        else:
+            require(not checks["blockers"], str(checks["blockers"][:3]))
+    elif d["mode"] != "original":
         if settings.get("sfx") in ("replace", "inline"):
             book["inArt"] = True
         if settings.get("layers") in ("editable", "both"):
@@ -182,7 +194,7 @@ def run(args):
         req = stored["request"]
     if args.request:
         incoming = parse(args.request.read_bytes())
-        for key in ("answers","facts","novel","details"):
+        for key in ("answers","facts","novel","details","manga","manga_details"):
             if key in incoming:
                 incoming[key] = {**req.get(key, {}), **incoming[key]}
         req.update(incoming)
@@ -210,6 +222,11 @@ def run(args):
         overrides = rollback.get("overrides", {})
     elif key in overrides:
         effective = source["convencoes"]["configuracao"]
+        for name in overrides[key]["settings"]:
+            if name.startswith("mg:") and not name.startswith("mg:detail:"):
+                detail = "mg:detail:"+name[3:]
+                effective["settings"].pop(detail,None)
+                effective["origins"].pop(detail,None)
         effective["settings"].update(overrides[key]["settings"])
         effective["origins"].update(overrides[key]["origins"])
         source["convencoes"]["entrega"] = delivery(effective["settings"])
@@ -251,7 +268,12 @@ def run(args):
     if args.sheet and not result["pending"] and not result["conflicts"]:
         require(args.output.parent.resolve() == args.sheet.parent.resolve(), "keep relative sheet paths")
         require(not args.output.exists() and not args.output.is_symlink() and args.output.resolve() not in (register,view,draft), "new output only")
-        projected = project_sheet(args.sheet, settings)
+        checks = {}
+        projected = project_sheet(args.sheet, settings, checks)
+        if checks:
+            result["proof"] = checks
+            if checks["blockers"]:
+                result["conflicts"].append(dict(keys=["manga"], message=str(checks["blockers"][:3])))
         result["sheet_delivery"] = delivery(settings)
     if not args.apply:
         return result
@@ -285,6 +307,10 @@ def run(args):
         base = {k: config[k] for k in ("settings","origins","profile","summary")}
         base["provenance"] = config.get("provenance", base["origins"])
         changed = {k:v for k,v in settings.items() if v != previous.get(k)}
+        for name in list(changed):
+            detail = "mg:detail:"+name[3:]
+            if name.startswith("mg:") and detail in settings:
+                changed[detail] = settings[detail]
         if changed:
             overrides[key] = {"settings":changed, "origins":{k:result["origins"][k] for k in changed}}
         else:
