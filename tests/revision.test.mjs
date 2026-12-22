@@ -72,6 +72,15 @@ test('revision / proof, approval, rollback, tampered page',async t=>{
   config.approvals={'1.1':{ticket:result.ticket,note:'Inspected clean image and lettered copy.'}};
   save('plan.json',config);await go('ok');
   assert.deepEqual(readFileSync(path('ok/0001.png')),readFileSync(path('draft/0001.png')));
+  await run('freeze',path('sheet.json'),path('lock2.json'),path('ok'));
+  save('plan.json',{...config,base:'ok',lock:'lock2.json',regions:{}});
+  await go('pass');
+  assert.deepEqual(readFileSync(path('ok/0001.png')),readFileSync(path('pass/0001.png')));
+  save('plan.json',{...config,base:'ok',lock:'lock2.json'});
+  await assert.rejects(go('repeat'),/unknown.region/);
+  writeFileSync(path('ok/0001.png'),src);
+  await assert.rejects(go('tamper'),/baseline.revision/);
+  save('plan.json',config);
   writeFileSync(path('ref/0001.png'),src);await assert.rejects(go('bad'),/baseline.changed/);
 });
 test('revision / polygon isolates a stroke joined to clothing',async()=>{
@@ -95,4 +104,31 @@ test('revision / only move a verified impression',async()=>{
   const result=go();assert.ok(result.own.size);assert.ok(result.patch.size>result.own.size);
   const first=[...result.own][0];
   g[first]=2;assert.throws(go,/old-protection/);g[first]=3;before[first]=0;assert.throws(go,/old-lettering/);
+});
+test('revision / binary mask, protected art, bounds and plate',()=>{
+  const p=page(),m=page(),g=guard();
+  for(let i=0;i<W*H;i++)if(i!==k)m.fill(0,i*4,i*4+3);
+  p.fill(0,k*4,k*4+3);
+  const options={level:6,boxes:spec.boxes,candidates:[{method:'plate'}]};
+  const go=(spec=options)=>propose(p,W,H,g,spec,page(),m);
+  assert.equal(go().changed,1);
+  assert.throws(()=>go({...options,level:4}),/mask.input/);
+  assert.throws(()=>go({...options,boxes:[[0,0,2,2]]}),/mask.blocked/);
+  g[k]=2;assert.throws(()=>go(),/mask.blocked/);
+  g[k]=0;m[4*k]=254;assert.throws(()=>go(),/mask.binary/);
+});
+test('revision / adaptive placement preserves text and rejects every guarded trial',async()=>{
+  const {position}=await import('../tools/revision.mjs');
+  const {lettering}=await import('../tools/effects.mjs');
+  const family=createRequire(import.meta.url)('@napi-rs/canvas').GlobalFonts.families[0].family;
+  const region={text:'AA',effect:{parts:[{text:'AA',frame:[2,3,22,24],fit:'inside',outline:1}]}};
+  const canvas=createCanvas(W,H),ctx=canvas.getContext('2d'),layer=createCanvas(W,H);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  lettering(region.effect.parts,'AA',layer,family,{});ctx.drawImage(layer,0,0);
+  const p=page(),before=new Uint32Array(ctx.getImageData(0,0,W,H).data.buffer),g=guard();
+  for(let i=0;i<before.length;i++)if(before[i]!==0xffffffff)g[i]=3;
+  const go=texts=>position(region,{texts,adaptive:true,boxes:[[0,0,W,H]],proposedFrames:[[28,30,12,18],[43,30,12,18]]},{font:family},W,H,before,p,g,p,guard());
+  const result=go(['A','A']);assert.equal(result.trials.length,5);assert.equal(result.i,0);
+  assert.throws(()=>go(['A','B']),/parts/);
+  g.fill(2,W*27);assert.throws(()=>go(['A','A']),/protected/);
 });

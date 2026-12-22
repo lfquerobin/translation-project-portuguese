@@ -7,6 +7,7 @@ import {frames,texture} from './art.mjs';
 import {checkBox,luma} from './segmentation.mjs';
 import {restore} from './restoration.mjs';
 import {select,lettering} from './effects.mjs';
+import {uncertainty,structuralInk,edgeTangents,referencePatch,speedStrokes} from './structure.mjs';
 import {openPage} from './renderer.mjs';
 
 const require=createRequire(import.meta.url),Zip=require('jszip');
@@ -29,12 +30,17 @@ export function freeze(file,base) {
   const pages=sheet.pages.map((p,i)=>{
     const id=idOf(i),report=layout[i];
     check(report.id===id&&report.outsideRegions===0&&report.report.length===p.regions.length,'baseline.'+id);
+    const png=hash(readFileSync(join(base,id+'.png')));
+    if(report.revision)check(report.revision.sha256===png&&report.revision.outside===0,'baseline.revision');
     for(const [j,r] of p.regions.entries()) {
       const q=report.report[j];
       check(!r.keep&&!q.keep&&q.index===j+1,'baseline.keep');
-      if(r.effect) check(q.text===r.text&&q.mode===(r.effect.mode??'replace'),'baseline.effect');
+      if(r.effect) {
+        const locked=r.effect.mode==='inline'&&q.mode==='restored'&&report.revision&&/^[a-f0-9]{64}$/.test(q.revision?.ticket);
+        check(q.text===r.text&&(locked||q.mode===(r.effect.mode??'replace')),'baseline.effect');
+      }
     }
-    return {id,source:hash(readFileSync(resolve(dirname(file),p.image))),png:hash(readFileSync(join(base,id+'.png')))};
+    return {id,source:hash(readFileSync(resolve(dirname(file),p.image))),png};
   });
   return {schema:1,sheet:hash(readFileSync(file)),layout:signature(layout),pages};
 }
@@ -99,17 +105,27 @@ export function contourMask(W,H,points) {
   return out;
 }
 
-export function propose(src,W,H,guard,spec,plate) {
+export function propose(src,W,H,guard,spec,plate,raster,reference) {
   const {boxes,ink,level}=spec;
   check(Array.isArray(boxes)&&boxes.length&&Number.isInteger(level)&&level>=1&&level<=6,'level');
   for(const box of boxes)checkBox(box,W,H);
-  if(!ink?.length)return {status:'held',reason:'no-safe-mask'};
+  if(!ink?.length&&!raster)return {status:'held',reason:'no-safe-mask'};
   const mask=new Set(),groups=[],empty=new Uint8Array(W*H);
   for(const zone of spec.protect??[]) {
     const [x,y,w,h]=checkBox(zone,W,H);
     for(let row=y;row<y+h;row++)empty.fill(1,row*W+x,row*W+x+w);
   }
-  for(const group of ink){
+  if(raster){
+    check(!ink?.length&&raster.length===4*W*H&&level>=5,'mask.input');
+    for(let k=0;k<W*H;k++){
+      const v=raster[k*4];
+      check((v===0||v===255)&&raster[k*4+1]===v&&raster[k*4+2]===v&&raster[k*4+3]===255,'mask.binary');
+      if(!v)continue;
+      check(boxes.some(b=>inside(k,W,b))&&!guard[k]&&!empty[k],'mask.blocked '+k%W+','+Math.floor(k/W));
+      mask.add(k);
+    }
+  }
+  for(const group of ink??[]){
     const fence=group.polygon?contourMask(W,H,group.polygon):empty;
     if(group.polygon)for(let k=0;k<empty.length;k++)if(empty[k])fence[k]=1;
     const pixels=select(group,[0,0,W,H],src,W,H,fence);
@@ -142,6 +158,9 @@ export function propose(src,W,H,guard,spec,plate) {
             for(let c=0;c<3;c++)p[4*k+c]=tile?src[offset+c]:col[c];
           }
         }
+      } else if(method==='reference'){
+        check(reference&&option.anchors,'reference');
+        p.set(referencePatch(src,W,H,mask,guard,{...option.anchors,...reference}).p);
       } else if(method==='plate'){
         check(plate?.length===p.length,'plate');
         for(const k of mask)for(let c=0;c<3;c++)p[4*k+c]=plate[4*k+c];
@@ -151,6 +170,7 @@ export function propose(src,W,H,guard,spec,plate) {
           check(!audit.tone?.review&&!audit.unmatched,'continuity');
         }
       }
+      if(option.speed)trace(p,W,H,mask,speedStrokes(option.speed.starts,option.speed));
       if(option.curves)trace(p,W,H,mask,option.curves);
       const score=seam(p,W,H,mask);
       let changed=0;
@@ -169,7 +189,8 @@ export function propose(src,W,H,guard,spec,plate) {
 // Only the named effect may move. Reproduce its old raster before removing it.
 export function relocate(region,spec,book,W,H,before,src,guard,restored) {
   const {parts}=region.effect;
-  check(parts.length===spec.proposedFrames.length,'parts');
+  const labels=spec.texts??parts.map(part=>part.text);
+  check(labels.join('')===region.text&&labels.length===spec.proposedFrames.length,'parts');
   const {createCanvas}=require('@napi-rs/canvas');
   const layer=createCanvas(W,H),ctx=layer.getContext('2d'),style=book.typography?.roles?.effect??{};
   const font=region.font??style.font??book.fonts?.effect??book.font??'Impact';
@@ -178,9 +199,10 @@ export function relocate(region,spec,book,W,H,before,src,guard,restored) {
     const {styles}=lettering(list,region.text,layer,font,style);
     return {styles,pixels:ctx.getImageData(0,0,W,H).data};
   };
-  const old=draw(parts),revised=parts.map((part,i)=>{
+  const old=draw(parts),revised=labels.map((text,i)=>{
+    const part=parts[i]??parts[0];
     const q=spec.proposedFrames[i],frame=checkBox(q.slice(0,4),W,H);
-    return {...part,frame,angle:q[4]??part.angle,fit:'inside',outline:q[5]??part.outline,fill:q[6]??part.fill,edge:q[7]??part.edge};
+    return {...part,text,frame,angle:q[4]??part.angle,fit:'inside',outline:q[5]??part.outline,fill:q[6]??part.fill,edge:q[7]??part.edge};
   });
   const next=draw(revised),own=new Set(),patch=new Map();
   const base=view(src),clean=view(restored);
@@ -200,12 +222,32 @@ export function relocate(region,spec,book,W,H,before,src,guard,restored) {
   bg.data.set(restored);pen.putImageData(bg,0,0);
   overlay.data.set(next.pixels);ctx.putImageData(overlay,0,0);pen.drawImage(layer,0,0);
   const rendered=view(pen.getImageData(0,0,W,H).data);
+  let benefit=0;
   for(let k=0;k<base.length;k++)if(next.pixels[4*k+3]){
     check(spec.boxes.some(b=>inside(k,W,b)),'new.bounds');
     check(!guard[k]||own.has(k),'new.protected '+k%W+','+Math.floor(k/W));
+    if(spec.risk)benefit+=next.pixels[4*k+3]/255*(spec.risk[k]||-(255-luma(src,k))/2);
     patch.set(k,rendered[k]);
   }
-  return {patch,own,styles:next.styles,frames:revised.map(p=>p.frame)};
+  return {patch,own,benefit,styles:next.styles,frames:revised.map(p=>p.frame)};
+}
+
+// Shift all parts as one unit. A failed option can never write to the page.
+export function position(region,spec,book,W,H,before,src,guard,p,risk) {
+  const offsets=spec.adaptive?[[0,0],[-3,0],[3,0],[0,-3],[0,3]]:[[0,0]];
+  const trials=[];
+  let best;
+  for(const [i,[dx,dy]] of offsets.entries()){
+    try {
+      const proposedFrames=spec.proposedFrames.map(([x,y,...tail])=>[x+dx,y+dy,...tail]);
+      const result=relocate(region,{...spec,proposedFrames,risk},book,W,H,before,src,guard,p);
+      const score=Math.round(result.benefit);
+      trials.push({i,dx,dy,score});
+      if((spec.placementPick===undefined||spec.placementPick===i)&&(!best||score>best.score))best={...result,score,i};
+    }catch(e){trials.push({i,error:e.message});}
+  }
+  check(best,'placement '+JSON.stringify(trials));
+  return {...best,trials};
 }
 
 export function decide(ticket,approval,level,preview) {
@@ -226,7 +268,14 @@ export async function run(mode,file,out,base) {
   const save=(name,data)=>write(join(out,name),data);
   for(const [i,page] of book.pages.entries()){
     if(subset&&!subset.has(i+1))continue;
-    const id=idOf(i),old=await openPage(join(previous,id+'.png')),original=await openPage(resolve(dirname(sheet),page.image));
+    const id=idOf(i),items=layout[i].report;
+    if(!items.some(q=>q.mode==='inline')&&!preview){
+      const bytes=readFileSync(join(previous,id+'.png'));
+      check(hash(bytes)===lock.pages[i].png,'input.changed');
+      save(id+'.png',bytes);zip.file(id+'.png',bytes);save(id+'.audit.json','[]');
+      continue;
+    }
+    const old=await openPage(join(previous,id+'.png')),original=await openPage(resolve(dirname(sheet),page.image));
     check(hash(old.bytes)===lock.pages[i].png&&hash(original.bytes)===lock.pages[i].source,'input.changed');
     const {W,H}=old;
     check(W===original.W&&H===original.H,'dimensions');
@@ -237,7 +286,9 @@ export async function run(mode,file,out,base) {
       for(let row=y;row<y+h;row++)guard.fill(2,row*W+x,row*W+x+w);
     };
     for(let k=0;k<before.length;k++)if(!guard[k]&&before[k]!==original32[k])guard[k]=3;
-    for(const r of page.regions){
+    const heat=new Uint8Array(W*H);
+    for(const [j,r] of page.regions.entries()){
+      if(items[j].mode==='restored')for(const b of items[j].frames??[r.effect.area])protect(b);
       for(const b of [...(r.masks??[]),...(r.effect?.protect??[])])protect(b);
       if(r.effect?.mode!=='inline')for(const part of r.effect?.parts??[])if(part.frame)protect(part.frame);
     }
@@ -251,7 +302,7 @@ export async function run(mode,file,out,base) {
     const clean=original.ctx.createImageData(W,H);clean.data.set(src);
     const clean32=view(clean.data);
     for(const [j,r] of page.regions.entries()){
-      if(r.effect?.mode!=='inline')continue;
+      if(r.effect?.mode!=='inline'||items[j].mode!=='inline')continue;
       const key=(i+1)+'.'+(j+1),spec=cfg.regions[key];
       check(spec&&spec.note?.trim(),'missing '+key);
       seen.add(key);
@@ -263,24 +314,49 @@ export async function run(mode,file,out,base) {
           const layer=await openPage(path(spec.plate));
           check(layer.W===W&&layer.H===H,'plate.size');plate=layer.raw.data;
         }
-        const protectedPixels=spec.proposedFrames?guard.slice():guard;
+        let raster,reference;
+        if(spec.mask){
+          const m=await openPage(path(spec.mask));
+          check(m.W===W&&m.H===H,'mask.size');raster=m.raw.data;
+        }
+        if(spec.reference){
+          const ref=await openPage(path(spec.reference));
+          reference={data:ref.raw.data,width:ref.W,height:ref.H};
+        }
+        const local=guard.slice();
+        if(spec.repairPanel){
+          check(raster&&spec.level===6&&spec.plate,'panel.review');
+          const crossings=(spec.panelCrossings??[]).map(b=>checkBox(b,W,H));
+          for(let k=0;k<local.length;k++)if(local[k]===1&&(raster[k*4]||crossings.some(b=>inside(k,W,b)))&&!allowed[k]&&before[k]===original32[k])local[k]=0;
+        }
+        const protectedPixels=local.slice();
         if(spec.proposedFrames){
           const [x,y,w,h]=checkBox(r.effect.area,W,H);
           for(let b=y;b<y+h;b++)for(let a=x;a<x+w;a++)
             if(protectedPixels[b*W+a]===3)protectedPixels[b*W+a]=0;
         }
-        const result=propose(src,W,H,protectedPixels,spec,plate);
+        const result=propose(src,W,H,protectedPixels,spec,plate,raster,reference);
         entry.trials=result.trials;
         if(result.status==='held'){entry.reason=result.reason;continue;}
         const {mask,p,method,score,changed}=result,pixels=view(p);
-        const moved=spec.proposedFrames ? relocate(r,spec,book,W,H,before,src,guard,p) : null;
-        for(const k of mask)check(!guard[k]||moved?.own.has(k),'protected.letter');
+        const risk=uncertainty(src,W,H,mask,protectedPixels);
+        const {isolated,crossing}=structuralInk(src,W,H,mask,protectedPixels);
+        let high=0;
+        for(const k of mask){
+          if(risk[k]>=180)high++;
+          heat[k]=Math.max(heat[k],risk[k]);
+        }
+        entry.structure={isolated:isolated.size,crossing:crossing.size,high};
+        if(raster)entry.structure.ends=edgeTangents(src,W,H,mask,protectedPixels).length;
+        const moved=spec.proposedFrames ? position(r,spec,book,W,H,before,src,local,p,risk) : null;
+        if(moved)entry.placement={selected:moved.i,trials:moved.trials};
+        for(const k of mask)check(!local[k]||moved?.own.has(k),'protected.letter');
         const ticket=signature([moved?[...moved.patch]:null,lock.sheet,lock.pages[i],key,spec,cfg.protect?.[i+1],hash(p),signature([...mask])]);
         const status=decide(ticket,cfg.approvals?.[key],spec.level,preview);
         Object.assign(entry,{ticket,method,score,selected:mask.size,changed,status});
         if(status==='held'){entry.reason='review';continue;}
         if(!preview)entry.resolution=cfg.approvals[key].note;
-        for(const k of mask)check((!guard[k]||moved?.own.has(k))&&!allowed[k]&&src[4*k+3]===p[4*k+3],'overlap');
+        for(const k of mask)check((!local[k]||moved?.own.has(k))&&!allowed[k]&&src[4*k+3]===p[4*k+3],'overlap');
         if(moved)for(const [k] of moved.patch)check(!allowed[k],'lettering.overlap');
         for(const k of mask){after[k]=clean32[k]=pixels[k];allowed[k]=guard[k]=1;}
         if(moved) {
@@ -310,6 +386,10 @@ export async function run(mode,file,out,base) {
       const overlay=require('@napi-rs/canvas').createCanvas(W,H);
       overlay.getContext('2d').putImageData(proof,0,0);
       save(id+'.mask.png',overlay.toBuffer('image/png'));
+      proof.data.fill(0);
+      for(let k=0;k<heat.length;k++)if(heat[k])proof.data.set([255,255-heat[k],0,210],4*k);
+      overlay.getContext('2d').putImageData(proof,0,0);
+      save(id+'.risk.png',overlay.toBuffer('image/png'));
       original.ctx.putImageData(clean,0,0);
       save(id+'.clean.png',original.canvas.toBuffer('image/png'));
     }else zip.file(id+'.png',png);
