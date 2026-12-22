@@ -13,7 +13,7 @@ function color(value) {
 }
 
 // Cada ponto seleciona um traço conectado. Pare se ele alcançar o desenho.
-function select(group, area, src, W, H, guard) {
+export function select(group, area, src, W, H, guard) {
   const {seeds,limit,threshold=147,grow=1,inverse=false}=group;
   const [x,y,w,h]=area;
   valid(Array.isArray(seeds) && seeds.length && Number.isInteger(limit) && limit>0 &&
@@ -145,7 +145,7 @@ function vectorGlyphs(part,font,weight,italic,halo) {
   return {shape:out,scale:[sx,sy]};
 }
 
-function lettering(parts, text, layer, family, style) {
+export function lettering(parts, text, layer, family, style) {
   valid(Array.isArray(parts) && parts.length && parts.map(p=>p.text).join('')===text,'Texto do efeito divergente');
   const ctx=layer.getContext('2d'), svg=[], styles=[];
   ctx.lineJoin='round';ctx.lineCap='round';

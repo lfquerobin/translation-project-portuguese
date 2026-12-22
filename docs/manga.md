@@ -137,3 +137,37 @@ Use `"inArt":true` na raiz da ficha para páginas localizadas sem rodapé. O com
 ```
 
 Revise a página sem roteiro. Confira sobras, máscaras, traços protegidos, glifos, ritmo e colisões. No relatório, separe substituição, inscrição dupla e pontuação mantida. Um alerta por tinta residual pode ser um contorno intencional. Compare o original, a base limpa e o resultado antes de justificar cada decisão.
+
+## Restauração por região
+
+Use [revision.mjs](../tools/revision.mjs) com a ficha exata da prova sem legendas e o diretório de saída do comando `build`. Trabalhe em pastas novas. Mantenha as imagens e as decisões fora do repositório. Nunca aprove por pontuação automática. A etapa atua só sobre as entradas `inline` e conserva as demais regiões. O arquivo de referência fixa ficha, originais, PNGs e relatório por SHA-256. Não o regenere para encobrir divergências.
+
+```sh
+node manga.mjs freeze book.json lock.json baseline
+node manga.mjs proof plan.json preview
+node manga.mjs proof plan.json preview-detail 1,3
+node manga.mjs restore reviewed.json edition
+```
+
+```json
+{
+  "sheet":"book.json","base":"baseline","lock":"lock.json",
+  "protect":{"1":[{"kind":"face","box":[30,42,91,104]}]},
+  "regions":{"1.2":{
+    "level":1,"boxes":[[144,112,92,60]],"note":"Tinta isolada no papel.",
+    "ink":[{"seeds":[[151,124]],"threshold":147,"grow":1,"limit":750}],
+    "proposedFrames":[[148,116,84,50,-8,2]],
+    "candidates":[{"method":"ink"},{"method":"gradient"}]
+  }},
+  "approvals":{}
+}
+```
+
+O exemplo supõe uma única inscrição dupla na segunda região da primeira página. Ajuste as medidas. Os caminhos do plano são relativos ao JSON. As imagens da ficha são relativas à ficha. A terceira linha mostra uma prova parcial opcional.
+
+1. Registre cada ocorrência em `regions` com chave página.região a partir de 1. Classifique o fundo observado. Nível 1 corresponde a cor lisa, 2 a degradê, 3 a retícula, 4 a linhas, 5 a cabelo, roupa ou objeto e 6 a anatomia. Marque manualmente as zonas sensíveis em `protect` por página com `face`, `hands`, `objects`, `text`, `panel` ou `art`. A moldura tem proteção geométrica adicional. A ferramenta não reconhece faces automaticamente.
+2. Use caixas em pixels para delimitar a área autorizada. Sem máscara segura, omita `ink` e registre o motivo. As sementes seguem as regras dos efeitos. Um `polygon` opcional por grupo limita a tinta por pontos absolutos. A lista `protect` de cada região contém retângulos que também bloqueiam a propagação. Confira os dois lados de cada corte.
+3. Compare até seis alternativas. `ink` usa a tinta selecionada, amostras e `patches`. Também há `solid`, `gradient`, `tone` com `tile`, `lines`, `patch` e `plate` com imagem restaurada local nas mesmas dimensões. Em `curves` de cada alternativa, forneça quatro pontos de Bézier por traço em `points`, `width` e `color`. Só os pixels da máscara recebem o traço. Confira as extremidades e a fase da retícula. O custo mede a descontinuidade média de luminosidade na borda. O limite padrão de 48 pode ser ajustado com `maxSeam`. Para testar uma alternativa específica use `pick` a partir de zero e gere nova prova.
+4. Para mover o português para o espaço restaurado, indique em `proposedFrames` uma lista por parte com x, y, largura, altura e, opcionalmente, ângulo, contorno, cor e cor da borda. O motor precisa reproduzir a impressão anterior com as mesmas fontes. Os pixels de outros textos ficam bloqueados.
+5. Compare original, PNG anterior, `.mask.png` (área da intervenção), `.clean.png` (fonte limpa antes da nova inscrição) e PNG proposto. Procure vestígios, cortes, perda de volume e oclusão de olhos, mãos e objetos. Em `reviewed.json`, cópia do plano, registre em `approvals` na mesma chave o `ticket` de `review.json` e uma justificativa em `note` com pelo menos 12 caracteres. Os níveis 5 e 6 exigem também `artReviewed:true` após revisão do desenho. Deixe sem aprovação se a reconstrução alterar a expressão ou exigir invenção de anatomia.
+6. Confira em `review.json` as regiões aceitas e preservadas. Uma aprovação ausente ou desatualizada mantém a inscrição anterior. Uma referência divergente interrompe o lote. Verifique os PNGs e descompacte `localized.cbz`. Compare as duas implementações página a página. A edição é uma revisão raster. Os SVGs, ORAs e recibos da versão anterior continuam vinculados à prova antiga. Não os entregue como atualizados.

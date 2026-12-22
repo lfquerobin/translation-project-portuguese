@@ -1,0 +1,98 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
+import {run,propose,decide,trace} from '../tools/revision.mjs';
+const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
+const W=64,H=60,k=15*W+18;
+const page=()=>new Uint8ClampedArray(W*H*4).fill(255);
+const guard=()=>new Uint8Array(W*H);
+const spec={boxes:[[14,10,13,14]],level:1,note:'isolated ink on paper',ink:[{seeds:[[18,15]],limit:8,grow:0}]};
+test('revision / boundary scoring, selected ink and alpha',()=>{
+  const p=page();p.fill(0,4*k,4*k+3);p[4*k+3]=99;
+  const z=propose(p,W,H,guard(),{...spec,candidates:[{method:'solid',color:[50,50,50]},{method:'ink'}]});
+  assert.equal(z.i,1);assert.equal(z.score,0);assert.equal(z.p[4*k+3],99);
+  assert.equal(p[4*k],0);assert.equal(z.changed,1);
+  assert.equal(propose(p,W,H,guard(),{...spec,candidates:[{method:'solid',color:[8,8,8],maxSeam:4}]}).status,'held');
+});
+test('revision / protect and reject escaped components',()=>{
+  const p=page();p.fill(0,4*k,4*k+8);
+  const g=guard();g[k+1]=1;
+  assert.throws(()=>propose(p,W,H,g,spec),/protected/);
+  const clipped={...spec,protect:[[19,15,1,1]]};
+  assert.equal(propose(p,W,H,g,clipped).status,"held");
+  const z=propose(p,W,H,g,{...clipped,candidates:[{method:"ink",maxSeam:64}]});
+  assert.equal(z.p[4*(k+1)],0);
+  assert.deepEqual([...z.mask],[k]);
+  assert.throws(()=>propose(p,W,H,guard(),{...spec,boxes:[[18,15,1,1]]}),/outside/);
+  assert.equal(propose(p,W,H,g,{...spec,ink:[]}).status,'held');
+});
+test('revision / clip cubic to selection, preserve neighbouring art',()=>{
+  const p=page();trace(p,W,H,new Set([k]),[{points:[[8,15],[13,15],[23,15],[28,15]],width:2}]);
+  assert.equal(p[4*k],0);assert.equal(p[4*k+4],255);assert.equal(p[4*k+3],255);
+});
+test('revision / phase, lines and clean plate',()=>{
+  const p=page(),mask=guard(),plate=page();
+  p.fill(0,4*k,4*k+3);
+  const z=propose(p,W,H,mask,{...spec,candidates:[{method:'lines'},{method:'tone',tile:[34,30,8,8]},{method:'plate'}]},plate);
+  assert.ok(z.trials[0].error);assert.equal(z.trials[1].score,0);assert.equal(z.trials[2].score,0);
+  const p2=page();for(let y=0;y<H;y++)p2.fill(0,(y*W+18)*4,(y*W+18)*4+3);
+  p2.fill(15,k*4,k*4+3);
+  const result=propose(p2,W,H,mask,{...spec,ink:[{seeds:[[18,15]],threshold:20,limit:1,grow:0}],protect:[[18,14,1,1],[18,16,1,1]],candidates:[{method:'lines',maxSeam:255}]});
+  assert.equal(result.status,'candidate');
+});
+test('revision / stale decision and manual anatomy review',()=>{
+  const a={ticket:'abc',note:'Visually reviewed the inscription.'};
+  assert.equal(decide('abc',a,5,false),'held');
+  assert.equal(decide('abc',{...a,artReviewed:true},6,false),'accepted');
+  assert.equal(decide('xyz',a,1,false),'held');
+  assert.equal(decide('abc',null,1,true),'candidate');
+});
+test('revision / proof, approval, rollback, tampered page',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'restore-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const path=x=>join(root,x),save=(name,x)=>writeFileSync(path(name),JSON.stringify(x));
+  const c=createCanvas(W,H),ctx=c.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,W,H);ctx.fillStyle='black';ctx.fillRect(18,15,2,2);
+  const src=c.toBuffer('image/png');mkdirSync(path('ref'));
+  writeFileSync(path('src.png'),src);ctx.fillRect(45,25,8,8);const base=c.toBuffer('image/png');
+  writeFileSync(path('ref/0001.png'),base);
+  save('sheet.json',{pages:[{image:'src.png',regions:[{text:'DRIP',effect:{mode:'inline',parts:[{frame:[45,25,8,8]}]}}]}]});
+  save('ref/layout.json',[{id:'0001',changedPixels:64,outsideRegions:0,report:[{index:1,text:'DRIP',mode:'inline'}]}]);
+  await run('freeze',path('sheet.json'),path('lock.json'),path('ref'));
+  const config={sheet:'sheet.json',base:'ref',lock:'lock.json',regions:{'1.1':spec}};
+  save('plan.json',config);
+  const go=(name,mode='restore')=>run(mode,path('plan.json'),path(name));
+  await go('draft','proof');
+  const [result]=JSON.parse(readFileSync(path('draft/review.json')));
+  assert.equal(result.status,'candidate');await go('held');
+  assert.deepEqual(readFileSync(path('held/0001.png')),base);
+  config.approvals={'1.1':{ticket:result.ticket,note:'Inspected clean image and lettered copy.'}};
+  save('plan.json',config);await go('ok');
+  assert.deepEqual(readFileSync(path('ok/0001.png')),readFileSync(path('draft/0001.png')));
+  writeFileSync(path('ref/0001.png'),src);await assert.rejects(go('bad'),/baseline.changed/);
+});
+test('revision / polygon isolates a stroke joined to clothing',async()=>{
+  const p=page();p.fill(0,4*k,4*k+48);
+  const r=propose(p,W,H,guard(),{...spec,ink:[{...spec.ink[0],polygon:[[16,12],[24,12],[24,18],[16,18]]}]});
+  assert.equal(r.status,'candidate');assert.ok(r.mask.has(k));assert.equal(r.mask.has(k+8),false);
+});
+test('revision / only move a verified impression',async()=>{
+  const {relocate}=await import('../tools/revision.mjs');
+  const {lettering}=await import('../tools/effects.mjs');
+  const {GlobalFonts}=createRequire(import.meta.url)('@napi-rs/canvas');
+  const font=['DejaVu Sans','Liberation Sans','Arial','Noto Sans'].find(f=>GlobalFonts.families.some(v=>v.family===f));
+  const region={text:'A',effect:{parts:[{text:'A',frame:[2,3,22,24],fit:'inside',outline:1}]}};
+  const canvas=createCanvas(W,H),ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  const layer=createCanvas(W,H);
+  lettering(region.effect.parts,'A',layer,font,{});ctx.drawImage(layer,0,0);
+  const p=page(),before=new Uint32Array(ctx.getImageData(0,0,W,H).data.buffer),g=guard();
+  for(let i=0;i<before.length;i++)if(before[i]!==0xffffffff)g[i]=3;
+  const go=()=>relocate(region,{boxes:[[30,28,25,28]],proposedFrames:[[31,30,23,23,0]]},{font},W,H,before,p,g,p);
+  const result=go();assert.ok(result.own.size);assert.ok(result.patch.size>result.own.size);
+  const first=[...result.own][0];
+  g[first]=2;assert.throws(go,/old-protection/);g[first]=3;before[first]=0;assert.throws(go,/old-lettering/);
+});

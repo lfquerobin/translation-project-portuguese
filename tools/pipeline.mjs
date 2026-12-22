@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 const { GlobalFonts } = require('@napi-rs/canvas');
 import {compose,openPage,detect,esc,check} from './renderer.mjs';
 export async function main([mode,file,out,models,direction]) {
+  if(["freeze","proof","restore"].includes(mode)) return (await import("./revision.mjs")).run(mode,file,out,models);
   if(mode==='pack' && file) return download(file);
   check(['detect','build','vision'].includes(mode) && file && out, 'Uso: node manga.mjs detect IMAGEM NOVO.json | build LIVRO.json PASTA_NOVA');
   if(mode==='detect'||mode==='vision') {
