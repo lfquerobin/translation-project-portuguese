@@ -1,7 +1,7 @@
 // Efeitos usam a tinta de origem e uma camada transparente separada.
 import { texture } from './art.mjs';
 import {createRequire} from 'node:module';
-const {createCanvas, Path2D, GlobalFonts}=createRequire(import.meta.url)('@napi-rs/canvas');
+const {createCanvas, Path2D, SvgExportFlag, GlobalFonts}=createRequire(import.meta.url)('@napi-rs/canvas');
 
 function valid(condition, message) {
   if (!condition) throw Error(message);
@@ -74,7 +74,78 @@ function checkPath(path,W,H) {
   valid(draws,'Inscrição vazia');
 }
 
-function lettering(parts, text, layer, family) {
+// Recorte adaptativo das curvas após a projeção, em pixels da página.
+function vectorGlyphs(part,font,weight,italic,halo) {
+  const {curve=0,perspective=0,weights,text,frame:[x,y,w,h]}=part;
+  const error='Deformação vetorial inválida';
+  valid(text.length<=160 && Number.isFinite(curve) && Number.isFinite(perspective) &&
+    Math.abs(perspective)<=.8 && w>halo*2 && h>halo*2+Math.abs(curve),error);
+  const shapes=createCanvas(32768,512,SvgExportFlag.ConvertTextToPaths);
+  const ctx=shapes.getContext('2d');
+  const runs=weights===undefined?[text]:Array.from(new Intl.Segmenter('und',{granularity:'grapheme'}).segment(text),s=>s.segment);
+  valid(weights===undefined || (Array.isArray(weights) && weights.length===runs.length &&
+    weights.every(n=>Number.isInteger(n) && n>=100 && n<=900 && n%100===0)),error);
+  let advance=100;
+  for(const [i,run] of runs.entries()) {
+    ctx.font=(italic?'italic ':'')+(weights?.[i]??weight)+' 100px "'+font+'"';
+    ctx.fillText(run,advance,256);
+    advance+=ctx.measureText(run).width;
+  }
+  valid(advance<32668,error);
+  const svg=shapes.getContent().toString();
+  const paths=Array.from(svg.matchAll(/<path d="([^"]+)"/g),m=>m[1]).join('');
+  valid(paths.length>0 && paths.length<800000 && !/<image|<text|transform=/.test(svg),error);
+  const [left,top,right,bottom]=new Path2D(paths).computeTightBounds();
+  const iw=right-left, ih=bottom-top;
+  valid(iw>0 && ih>0,error);
+  let sx=(w-2*halo)/iw, sy=(h-2*halo-Math.abs(curve))/ih;
+  if(part.fit!=='stretch') sx=sy=Math.min(sx,sy);
+  const rad=(part.angle??0)*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+  function map([a,b]) {
+    const u=(a-left)/iw, denom=1+perspective*(1-2*u);
+    const t=u*(1-perspective)/denom;
+    const dx=(t-.5)*iw*sx;
+    const dy=(b-(top+bottom)/2)*sy*(1-Math.abs(perspective))/denom + curve*(.5-4*t*(1-t));
+    return [x+w/2+dx*cos-dy*sin,y+h/2+dy*cos+dx*sin];
+  }
+  const out=new Path2D();
+  let count=0;
+  function draw(points,depth=0) {
+    valid(++count<=120000,error);
+    const a=map(points[0]),b=map(points.at(-1));
+    const point=t=>{
+      let row=points;
+      while(row.length>1) row=row.slice(1).map(([x,y],i)=>[(1-t)*row[i][0]+t*x,(1-t)*row[i][1]+t*y]);
+      return map(row[0]);
+    };
+    if([.25,.5,.75].every(t=>{
+      const [x,y]=point(t);
+      return Math.hypot(x-a[0]-t*(b[0]-a[0]),y-a[1]-t*(b[1]-a[1]))<.15;
+    })) {out.lineTo(...b);return;}
+    valid(depth<16,error);
+    const l=[],r=[];
+    let row=points;
+    while(row.length) {
+      l.push(row[0]);r.unshift(row.at(-1));
+      row=row.slice(1).map(([x,y],i)=>[(row[i][0]+x)/2,(row[i][1]+y)/2]);
+    }
+    draw(l,depth+1);draw(r,depth+1);
+  }
+  const tokens=paths.match(/[a-zA-Z]|-?[\d.]+(?:e[+-]?\d+)?/g);
+  let first,last;
+  for(let i=0;i<tokens.length;) {
+    const op=tokens[i++], arity={M:1,L:1,Q:2,C:3,Z:0}[op];
+    valid(arity!==undefined,error);
+    const points=Array.from({length:arity},()=>[Number(tokens[i++]),Number(tokens[i++])]);
+    valid(points.flat().every(Number.isFinite),error);
+    if(op==='M') { first=last=points[0];out.moveTo(...map(first)); }
+    else if(op==='Z') {draw([last,first]);out.closePath();last=first;}
+    else {draw([last,...points]);last=points.at(-1);}
+  }
+  return {shape:out,scale:[sx,sy]};
+}
+
+function lettering(parts, text, layer, family, style) {
   valid(Array.isArray(parts) && parts.length && parts.map(p=>p.text).join('')===text,'Texto do efeito divergente');
   const ctx=layer.getContext('2d'), svg=[], styles=[];
   ctx.lineJoin='round';ctx.lineCap='round';
@@ -83,12 +154,18 @@ function lettering(parts, text, layer, family) {
     valid(typeof part.text==='string' && part.text.trim() &&
           [outline,angle,stroke].every(Number.isFinite) && outline>=0 && outline<=80 &&
           stroke>=0 && stroke<=100 && Math.abs(angle)<=360,'Estilo de efeito inválido');
+    const {outer,vector=false}=part;
+    valid(typeof vector==='boolean' && (outer===undefined || (outer && Number.isFinite(outer.width) &&
+      outer.width>0 && outer.width<=80 && color(outer.color))),'Contorno inválido');
+    const advanced=vector || ['curve','perspective','weights'].some(k=>part[k]!==undefined) ||
+      (outer!==undefined && part.path===undefined);
+    valid(!advanced || part.path===undefined,'Use uma fonte para deformar as letras');
     ctx.save();
     let draw, node, transform='', halo=outline;
     if(part.path!==undefined) {
       valid(angle===0,'Caminho vetorial inválido');
       checkPath(part.path,layer.width,layer.height);
-      styles.push({text:part.text,fit:'path',stroke,outline});
+      styles.push({text:part.text,fit:'path',stroke,outline,outer});
       const shape=new Path2D(part.path);
       node='<path d="'+part.path+'"';
       draw=s=>s ? ctx.stroke(shape) : ctx.fill(shape,'evenodd');
@@ -98,39 +175,51 @@ function lettering(parts, text, layer, family) {
       valid(Array.isArray(part.frame) && part.frame.length===4 && part.frame.every(Number.isInteger) &&
         part.frame[2]>0 && part.frame[3]>0 && stroke===0,'Quadro de efeito inválido');
       const [x,y,w,h]=part.frame;
-      const {weight=900,italic=false,fit='contain'}=part;
+      const {weight=style.weight??900,italic=style.italic??false,fit='contain'}=part;
       valid(['contain','stretch'].includes(fit) && typeof italic==='boolean' &&
         Number.isInteger(weight) && weight>=100 && weight<=900 && weight%100===0,
         'Estilo de efeito inválido');
-      ctx.font=(italic?'italic ':'')+weight+' 100px "'+font+'"';
-      const m=ctx.measureText(part.text);
-      const iw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
-      const ih=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
-      valid(iw>0 && ih>0 && Number.isFinite(iw+ih),'Glifo ausente');
-      let sx=w/iw, sy=h/ih;
-      if(fit==='contain') {
-        // Reserve o halo no quadro em pixels da página antes da rotação.
-        const scale=Math.min((w-2*outline)/iw,(h-2*outline)/ih);
-        valid(scale>0,'Contorno maior que o quadro');
-        sx=sy=scale;
-        halo=outline/scale;
+      if(advanced) {
+        const radius=outline+(outer?.width??0);
+        const {shape,scale}=vectorGlyphs(part,font,weight,italic,radius);
+        const [l,t,r,b]=shape.computeTightBounds();
+        valid(l>=radius-.001 && t>=radius-.001 && r<=layer.width-radius+.001 &&
+          b<=layer.height-radius+.001,'Inscrição cortada pela página');
+        node='<path fill-rule="nonzero" d="'+shape.toSVGString()+'"';
+        draw=s=>s ? ctx.stroke(shape) : ctx.fill(shape,'nonzero');
+        styles.push({text:part.text,font,fit,weight,italic,angle,outline,outer,scale,
+          vector:true,curve:part.curve??0,perspective:part.perspective??0,weights:part.weights});
+      } else {
+        ctx.font=(italic?'italic ':'')+weight+' 100px "'+font+'"';
+        const m=ctx.measureText(part.text);
+        const iw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
+        const ih=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+        valid(iw>0 && ih>0 && Number.isFinite(iw+ih),'Glifo ausente');
+        let sx=w/iw, sy=h/ih;
+        if(fit==='contain') {
+          // Reserve o halo no quadro em pixels da página antes da rotação.
+          const scale=Math.min((w-2*outline)/iw,(h-2*outline)/ih);
+          valid(scale>0,'Contorno maior que o quadro');
+          sx=sy=scale;
+          halo=outline/scale;
+        }
+        const rad=angle*Math.PI/180, cos=Math.abs(Math.cos(rad)), sin=Math.abs(Math.sin(rad));
+        const halfW=(iw/2+halo)*sx, halfH=(ih/2+halo)*sy;
+        const rx=halfW*cos+halfH*sin, ry=halfW*sin+halfH*cos;
+        valid(rx<=Math.min(x+w/2,layer.width-x-w/2)+1e-6 &&
+              ry<=Math.min(y+h/2,layer.height-y-h/2)+1e-6,
+              'Inscrição cortada pela página');
+        styles.push({text:part.text,font,fit,weight,italic,angle,outline,scale:[sx,sy]});
+        const dx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
+        const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+        ctx.translate(x+w/2,y+h/2);ctx.rotate(rad);ctx.scale(sx,sy);
+        transform='translate('+(x+w/2)+' '+(y+h/2)+') rotate('+angle+') scale('+sx+' '+sy+')';
+        node='<text font-size="100" font-weight="'+weight+'" font-style="'+(italic?'italic':'normal')+'" font-family="'+font+'" x="'+dx+'" y="'+dy+'"';
+        draw=s=>s ? ctx.strokeText(part.text,dx,dy) : ctx.fillText(part.text,dx,dy);
       }
-      const rad=angle*Math.PI/180, cos=Math.abs(Math.cos(rad)), sin=Math.abs(Math.sin(rad));
-      const halfW=(iw/2+halo)*sx, halfH=(ih/2+halo)*sy;
-      const rx=halfW*cos+halfH*sin, ry=halfW*sin+halfH*cos;
-      valid(rx<=Math.min(x+w/2,layer.width-x-w/2)+1e-6 &&
-            ry<=Math.min(y+h/2,layer.height-y-h/2)+1e-6,
-            'Inscrição cortada pela página');
-      styles.push({text:part.text,font,fit,weight,italic,angle,outline,scale:[sx,sy]});
-      const dx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
-      const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
-      ctx.translate(x+w/2,y+h/2);ctx.rotate(rad);ctx.scale(sx,sy);
-      transform='translate('+(x+w/2)+' '+(y+h/2)+') rotate('+angle+') scale('+sx+' '+sy+')';
-      node='<text font-size="100" font-weight="'+weight+'" font-style="'+(italic?'italic':'normal')+'" font-family="'+font+'" x="'+dx+'" y="'+dy+'"';
-      draw=s=>s ? ctx.strokeText(part.text,dx,dy) : ctx.fillText(part.text,dx,dy);
     }
     const escaped=part.text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-    const end=part.path===undefined ? '>'+escaped+'</text>' : '/>';
+    const end=!advanced && part.path===undefined ? '>'+escaped+'</text>' : '/>';
     svg.push('<g transform="'+(transform||'translate(0 0)')+'" stroke-linejoin="round" stroke-linecap="round" fill-rule="evenodd"><title>'+escaped+'</title>');
     function render(c,width) {
       ctx.strokeStyle=ctx.fillStyle=color(c);
@@ -138,6 +227,7 @@ function lettering(parts, text, layer, family) {
       draw(width>0);
       svg.push(node+' fill="'+(width?'none':c)+'" stroke="'+(width?c:'none')+'" stroke-width="'+width+'"'+end);
     }
+    if(outer) render(outer.color,stroke+2*(halo+outer.width));
     if(halo) render(edge,stroke+2*halo);
     render(fill,stroke);
     svg.push('</g>');
@@ -185,7 +275,9 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,g
     }
   }
   const layer=createCanvas(W,H);
-  const {svg,styles}=lettering(parts,r.text,layer,book.fonts?.effect??book.font??'Impact');
+  const speaker=book.typography?.speakers?.[r.speaker];
+  const style={...book.typography?.roles?.effect,...(speaker?.approved===true ? speaker.roles?.effect : {})};
+  const {svg,styles}=lettering(parts,r.text,layer,r.font??style.font??book.fonts?.effect??book.font??'Impact',style);
   const pixels=layer.getContext('2d').getImageData(0,0,W,H).data;
   let printed=0;
   for(let k=0;k<W*H;k++) {

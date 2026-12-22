@@ -1,5 +1,7 @@
 # Tradução literária para o português
 
+[Diagramação de mangá](docs/visual-pipeline.md) com análise por página, revisão por região, camadas editáveis e comparação entre versões.
+
 Português · [English](#literary-translation-into-portuguese)
 
 Guia para traduzir literatura de qualquer idioma para o português. O padrão é o português brasileiro. Respeite a variedade escolhida para a obra. Cada obra ou versão em trabalho tem seu próprio repositório, com os textos, as fontes, o glossário e o registro das revisões.

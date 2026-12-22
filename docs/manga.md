@@ -1,5 +1,7 @@
 # Diagramação de mangá e outros perfis
 
+Copie todos os módulos .mjs juntos. Para segmentação, restauração, camadas e prova comparativa, siga o [fluxo visual](visual-pipeline.md).
+
 [Combine a entrega](imagens.md) antes de traduzir. “Novas imagens traduzidas” pede cópias com diagramação local, sem recriar a página. Defina unidade e sentido de leitura. Confira falantes, pausas, revelações entre quadros e continuidade. Só reúna unidades já revisadas. Uma prova de montagem ainda precisa de revisão visual.
 
 | Perfil | Ponto de partida |
@@ -14,7 +16,7 @@
 
 Leia em sequência somente as páginas autorizadas. Antes de diagramar, identifique falante, interlocutor, sujeito implícito, ação e revelação em cada quadro. Confira a passagem do último quadro aprovado para a entrada seguinte. Confronte o furigana com o desenho e as leituras anteriores. Distinga grafia de nome e leitura. Registre formalidade, contrações, pausas, pronomes e mudanças de emoção. Leia em voz alta sem olhar o original e depois confira negação, condição, autoria da ação, humor e tempo da resposta. Se faltar espaço, mude primeiro a quebra. Tente uma versão mais curta e confira o sentido de volta. Preserve a condição até em balão apertado. Uma divisão possível é “E SE EU FOR… / O QUE VOCÊ / VAI FAZER?”. Compare a densidade dos balões na dupla em tamanho de leitura.
 
-Mantenha [studio.mjs](../tools/studio.mjs), [art.mjs](../tools/art.mjs), [editions.mjs](../tools/editions.mjs) e [delivery.mjs](../tools/delivery.mjs) junto dos dois módulos de diagramação. Siga o [procedimento por capítulo](capitulo-manga.md) para configurar os campos e revisar.
+Mantenha [studio.mjs](../tools/studio.mjs), [art.mjs](../tools/art.mjs), [editions.mjs](../tools/editions.mjs) e [delivery.mjs](../tools/delivery.mjs) junto dos demais módulos. Siga o [procedimento por capítulo](capitulo-manga.md) para configurar os campos e revisar.
 
 ## Preparar a página
 

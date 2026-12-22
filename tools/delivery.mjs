@@ -26,6 +26,7 @@ function inputs(file, sheet, book) {
   const digest = name => hash(readFileSync(resolve(base,name)));
   return {
     sheet: hash(sheet),
+    ...(book.typography ? {typography:typeof book.typography==='string'?digest(book.typography):null} : {}),
     sources: book.pages.map(p => digest(p.image)),
     plates: book.pages.map(p => p.plate ? digest(p.plate) : null),
     memory: book.memory ? digest(book.memory) : null
@@ -33,7 +34,9 @@ function inputs(file, sheet, book) {
 }
 
 function proofs(book) {
-  return [...new Set([...plan(book), 'original.html', 'layout.json', 'compare.html', 'memory.json',
+  return [...new Set([...plan(book), 'typography.json',
+    ...(book.layers ? book.pages.flatMap((_,i)=>['layers.ora','layers.svg','layers.json','clean.png','dialogue.png','effects-layer.png','cleanup.png']
+      .map(suffix=>String(i+1).padStart(4,'0')+'.'+suffix)) : []), 'original.html', 'layout.json', 'compare.html', 'memory.json',
     ...book.pages.map((_,i) => String(i+1).padStart(4,'0')+'.png')])];
 }
 
@@ -75,8 +78,9 @@ function pending(file,out) {
     if (book.delivery.mode === 'original') continue;
     check(page.changedPixels > 0 || regions.every(r => r.keep), 'Página sem localização');
     for (const item of page.report) {
-      if (item.keep || item.audit?.review || item.audit?.clean?.japanese) {
+      if (item.keep || item.optimization?.review || item.audit?.review || item.audit?.clean?.japanese) {
         alerts.push({page:page.id,region:item.index,keep:!!item.keep,
+          ...(item.optimization?.review ? {warnings:item.optimization.warnings} : {}),
           ...(item.audit?.toneReview ? {toneReview:true} : {}),
           residual:item.audit?.residual ?? null,ocr:item.audit?.clean?.text ?? '',resolution:''});
       }
