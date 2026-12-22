@@ -77,6 +77,7 @@ function pending(file,out) {
     for (const item of page.report) {
       if (item.keep || item.audit?.review || item.audit?.clean?.japanese) {
         alerts.push({page:page.id,region:item.index,keep:!!item.keep,
+          ...(item.audit?.toneReview ? {toneReview:true} : {}),
           residual:item.audit?.residual ?? null,ocr:item.audit?.clean?.text ?? '',resolution:''});
       }
     }

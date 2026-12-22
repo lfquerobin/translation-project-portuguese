@@ -1,4 +1,4 @@
-import { background,frames,isolate,rank } from './art.mjs';
+import { background,frames,isolate,rank,repairField } from './art.mjs';
 import { configure,download,reader } from './studio.mjs';
 import { editions } from './editions.mjs';
 import { createRequire } from 'node:module';
@@ -65,17 +65,15 @@ function detect(p,W,H) {
 
 function paint(p,W,H,mask,r,selected,guard) {
   const [x,y,w,h]=rect(mask,W,H);
-  const fill=selected && background(p,W,selected,r.inverse);
+  const fill=selected && background(p,W,selected,r.inverse,mask,guard);
   if (r.repair) check(x>0 && y>0 && x+w<W && y+h<H, 'O reparo precisa de borda');
+  const repair=r.repair && repairField(p,W,mask,guard);
   for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) {
     const k=j*W+i;
     if (guard[k] || selected && !selected.has(k)) continue;
-    if (!r.repair && !r.inverse && light(p,k)>250) continue;
+    if (!selected && !r.repair && !r.inverse && light(p,k)>250) continue;
     for (let c=0;c<3;c++) {
-      const v=(a,b)=>p[4*(b*W+a)+c];
-      const u=(i-x+1)/(w+1), f=(j-y+1)/(h+1);
-      p[4*k+c]=r.repair ? ((1-u)*v(x-1,j)+u*v(x+w,j)+(1-f)*v(i,y-1)+f*v(i,y+h))/2
-                        : fill ? fill[c] : r.inverse ? 0 : 255;
+      p[4*k+c]=repair ? repair(i,j,c) : fill ? fill[c] : r.inverse ? 0 : 255;
     }
   }
 }
@@ -122,14 +120,12 @@ function fit(ctx,p,W,r,book) {
   const max=r.size??Math.round((book.size??W*.018)*scale), min=r.min??book.min??12;
   check(Number.isInteger(max)&&max<=512 && Number.isInteger(min)&&min>=6 && min<=max &&
         words.length<=150 && Number.isFinite(margin), 'Tamanho inválido');
+  const bubble=(r.oval??oval) && !angle && role!=='effect' && role!=='narration';
+  const pt=/^pt(?:-|$)/iu.test(book.lang??'pt');
+  const fontAt=size=>(italic?'italic ':'')+weight+' '+size+'px "'+family+'"';
   let chosen;
   for(let size=max;size>=min;size--) {
-    ctx.font=(italic?'italic ':'')+weight+' '+size+'px "'+family+'"';
-    const step=Math.ceil(Math.max(size*(role==='hesitation'?1.34:1.17),
-      ...words.map(word=>{
-        const m=ctx.measureText(word);
-        return m.actualBoundingBoxAscent+m.actualBoundingBoxDescent+1;
-      })));
+    ctx.font=fontAt(size);
     const cache=new Map();
     function metrics(s) {
       if (!cache.has(s)) {
@@ -140,9 +136,20 @@ function fit(ctx,p,W,r,book) {
       }
       return cache.get(s);
     }
+    const glyphs=words.map(metrics);
+    const leading=role==='hesitation'?1.34:bubble?1.10:1.17;
+    const step=Math.ceil(Math.max(size*leading,...glyphs.map(m=>m.asc+m.desc+1)));
+    const balance=bubble && !breaks && words.length>1;
+    const full=balance ? metrics(words.join(' ')).width : 0;
+    const gap=balance ? metrics(' ').width : 0;
     let best;
     for (let n=1;n<=Math.min(words.length,Math.floor((h-2*margin)/step));n++) {
       if (best && n>best.lines.length+1) break;
+      if(breaks && n!==breaks.length+1) continue;
+      // Estime a largura de cada linha com pontas mais curtas e centro largo.
+      const shape=j=>1-.34*((2*j+1-n)/n)**2;
+      const units=n-.34*(n*n-1)/(3*n);
+      const mean=(full-gap*(n-1))/units;
       const bands=[];
       let states=new Map([[0,{score:0,lines:[]}]]);
       for(let j=0;j<n && states.size;j++) {
@@ -150,10 +157,10 @@ function fit(ctx,p,W,r,book) {
         const [l,u]=span(p,W,r,mid-step/2,mid+step/2,margin);
         bands.push([l,u]);
         const limit=u-l, next=new Map();
-        const ideal=limit*((r.oval??oval) ? 1-.26*((2*j+1-n)/n)**2 : 1);
+        const ideal=balance ? Math.min(limit,mean*shape(j)) : limit*((r.oval??oval) ? 1-.26*((2*j+1-n)/n)**2 : 1);
         for(const [start,state] of states) {
           for(let end=start+1;end<=words.length-(n-j-1);end++) {
-            if(breaks && (n!==breaks.length+1 || end!==(breaks[j]??words.length))) continue;
+            if(breaks && end!==(breaks[j]??words.length)) continue;
             const str=words.slice(start,end).join(' '), m=metrics(str);
             if(m.width>limit && !(angle && n===1 && end===words.length)) {
               if(angle && n===1) continue;
@@ -161,15 +168,20 @@ function fit(ctx,p,W,r,book) {
             }
             if(m.asc+m.desc>step || (j===n-1 && end!==words.length)) continue;
             const cx=angle && n===1 ? x+w/2 : (l+u)/2;
-            let score=state.score+.13+(angle && n===1 ? 0 : ((ideal-m.width)/limit)**2);
-            if(end<words.length && /^(de|da|do|o|a|um|uma|pra|que|e|em|com|por)$/iu.test(words[end-1])) score+=.45;
+            const loss=angle && n===1 ? 0 : ((ideal-m.width)/limit)**2;
+            let score=state.score+(balance ? .22 : .13)+(balance?2.3:1)*loss;
+            if(balance && n>1 && end<words.length) {
+              if(/^[,.;:!?،؟。！？、)\]}»”]/u.test(words[end]) || /[(\[{«“]$/u.test(str)) score+=1.4;
+              if(pt && /^(das|dos|os|as|uns|umas|ao|aos|à|às|no|na|nos|nas|para|pelo|pela|sem)$/iu.test(words[end-1])) score+=.48;
+            }
+            if(pt && end<words.length && /^(de|da|do|o|a|um|uma|pra|que|e|em|com|por)$/iu.test(words[end-1])) score+=.45;
             if(end===start+1 && n>1 && str.length<=3 && !/[!?…]/.test(str)) score+=.4;
             if(/[.!?…]$/.test(str)) score-=.07;
             if(book.smart && end<words.length) {
               const pair=words.slice(end-1,end+1).join(' ');
-              if(/^(o que|por que|se eu|vai fazer|a gente|não sei|de novo|pra mim)$/iu.test(pair)) score+=1;
-              if(/[,!?…:]$/.test(str)) score-=.52;
-              if(/^(mas|então|ou|porque)$/iu.test(words[end])) score-=.18;
+              if(pt && /^(o que|por que|se eu|vai fazer|a gente|não sei|de novo|pra mim)$/iu.test(pair)) score+=1;
+              if(/[,!?…:]$/.test(str)) score-=balance ? .16 : .52;
+              if(pt && /^(mas|então|ou|porque)$/iu.test(words[end])) score-=.18;
             }
             if(next.has(end) && next.get(end).score<=score) continue;
             const line={str,x:cx+m.dx,y:mid+(m.asc-m.desc)/2,
@@ -222,7 +234,11 @@ function fit(ctx,p,W,r,book) {
     }
     if(chosen && size<chosen.size*.86) break;
   }
-  if(chosen) return chosen;
+  if(chosen) {
+    // O último tamanho medido pode diferir daquele registrado no SVG.
+    ctx.font=fontAt(chosen.size);
+    return chosen;
+  }
   throw Error('Texto não cabe: '+r.text);
 }
 
@@ -371,7 +387,14 @@ async function compose(page,book,base) {
   }
   for(const item of report) {
     item.audit=checks[item.index-1];
-    if(item.audit && item.role==='effect') item.audit.review=item.audit.clean?.japanese;
+    if(item.role==='effect') {
+      const toneReview=item.tones?.some(t=>t.review)??false;
+      if(toneReview || item.audit) {
+        item.audit??={};
+        item.audit.toneReview=toneReview;
+        item.audit.review=!!(toneReview || item.audit.clean?.japanese);
+      }
+    }
   }
   report.sort((a,b)=>a.index-b.index);
   let mask;

@@ -14,17 +14,20 @@ function color(value) {
 
 // Cada ponto seleciona um traço conectado. Pare se ele alcançar o desenho.
 function select(group, area, src, W, H, guard) {
-  const {seeds,limit,threshold=147,grow=1}=group;
+  const {seeds,limit,threshold=147,grow=1,inverse=false}=group;
   const [x,y,w,h]=area;
   valid(Array.isArray(seeds) && seeds.length && Number.isInteger(limit) && limit>0 &&
     limit<=w*h && Number.isInteger(grow) && grow>=0 && grow<=12 &&
-    Number.isInteger(threshold) && threshold>0 && threshold<255,'Configuração de traços inválida');
+    typeof inverse==='boolean' && Number.isInteger(threshold) && threshold>0 && threshold<255,'Configuração de traços inválida');
   const inside=(a,b)=>a>=x && a<x+w && b>=y && b<y+h;
-  const dark=k=>(3*src[k*4]+6*src[k*4+1]+src[k*4+2])<=10*threshold;
+  const matches=k=>{
+    const brightness=3*src[k*4]+6*src[k*4+1]+src[k*4+2];
+    return inverse ? brightness>=10*threshold : brightness<=10*threshold;
+  };
   const pixels=new Set();
   for(const seed of seeds) {
     valid(Array.isArray(seed) && seed.length===2 && seed.every(Number.isInteger) &&
-          inside(...seed) && dark(seed[1]*W+seed[0]),'Ponto fora da tinta: '+seed);
+          inside(...seed) && matches(seed[1]*W+seed[0]),'Ponto fora da tinta: '+seed);
     valid(!guard[seed[1]*W+seed[0]],'protected seed');
     pixels.add(seed[1]*W+seed[0]);
   }
@@ -32,7 +35,7 @@ function select(group, area, src, W, H, guard) {
     valid(pixels.size<=limit,'Tinta além do limite');
     const a=k%W;
     for(const n of [a?k-1:-1,a<W-1?k+1:-1,k-W,k+W]) {
-      if(n<0 || n>=W*H || guard[n] || !dark(n) || pixels.has(n)) continue;
+      if(n<0 || n>=W*H || guard[n] || !matches(n) || pixels.has(n)) continue;
       valid(inside(n%W,Math.floor(n/W)),'Traço cruza o limite');
       pixels.add(n);
     }
@@ -73,7 +76,7 @@ function checkPath(path,W,H) {
 
 function lettering(parts, text, layer, family) {
   valid(Array.isArray(parts) && parts.length && parts.map(p=>p.text).join('')===text,'Texto do efeito divergente');
-  const ctx=layer.getContext('2d'), svg=[];
+  const ctx=layer.getContext('2d'), svg=[], styles=[];
   ctx.lineJoin='round';ctx.lineCap='round';
   for(const part of parts) {
     const {outline=4,angle=0,fill='#000000',edge='#ffffff',font=family,stroke=0}=part;
@@ -81,10 +84,11 @@ function lettering(parts, text, layer, family) {
           [outline,angle,stroke].every(Number.isFinite) && outline>=0 && outline<=80 &&
           stroke>=0 && stroke<=100 && Math.abs(angle)<=360,'Estilo de efeito inválido');
     ctx.save();
-    let draw, node, transform='';
+    let draw, node, transform='', halo=outline;
     if(part.path!==undefined) {
       valid(angle===0,'Caminho vetorial inválido');
       checkPath(part.path,layer.width,layer.height);
+      styles.push({text:part.text,fit:'path',stroke,outline});
       const shape=new Path2D(part.path);
       node='<path d="'+part.path+'"';
       draw=s=>s ? ctx.stroke(shape) : ctx.fill(shape,'evenodd');
@@ -94,16 +98,35 @@ function lettering(parts, text, layer, family) {
       valid(Array.isArray(part.frame) && part.frame.length===4 && part.frame.every(Number.isInteger) &&
         part.frame[2]>0 && part.frame[3]>0 && stroke===0,'Quadro de efeito inválido');
       const [x,y,w,h]=part.frame;
-      ctx.font='900 100px "'+font+'"';
+      const {weight=900,italic=false,fit='contain'}=part;
+      valid(['contain','stretch'].includes(fit) && typeof italic==='boolean' &&
+        Number.isInteger(weight) && weight>=100 && weight<=900 && weight%100===0,
+        'Estilo de efeito inválido');
+      ctx.font=(italic?'italic ':'')+weight+' 100px "'+font+'"';
       const m=ctx.measureText(part.text);
-      const sx=w/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight);
-      const sy=h/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent);
-      valid(Number.isFinite(sx+sy),'Glifo ausente');
+      const iw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
+      const ih=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+      valid(iw>0 && ih>0 && Number.isFinite(iw+ih),'Glifo ausente');
+      let sx=w/iw, sy=h/ih;
+      if(fit==='contain') {
+        // Reserve o halo no quadro em pixels da página antes da rotação.
+        const scale=Math.min((w-2*outline)/iw,(h-2*outline)/ih);
+        valid(scale>0,'Contorno maior que o quadro');
+        sx=sy=scale;
+        halo=outline/scale;
+      }
+      const rad=angle*Math.PI/180, cos=Math.abs(Math.cos(rad)), sin=Math.abs(Math.sin(rad));
+      const halfW=(iw/2+halo)*sx, halfH=(ih/2+halo)*sy;
+      const rx=halfW*cos+halfH*sin, ry=halfW*sin+halfH*cos;
+      valid(rx<=Math.min(x+w/2,layer.width-x-w/2)+1e-6 &&
+            ry<=Math.min(y+h/2,layer.height-y-h/2)+1e-6,
+            'Inscrição cortada pela página');
+      styles.push({text:part.text,font,fit,weight,italic,angle,outline,scale:[sx,sy]});
       const dx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
       const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
-      ctx.translate(x+w/2,y+h/2);ctx.rotate(angle*Math.PI/180);ctx.scale(sx,sy);
+      ctx.translate(x+w/2,y+h/2);ctx.rotate(rad);ctx.scale(sx,sy);
       transform='translate('+(x+w/2)+' '+(y+h/2)+') rotate('+angle+') scale('+sx+' '+sy+')';
-      node='<text font-size="100" font-weight="900" font-family="'+font+'" x="'+dx+'" y="'+dy+'"';
+      node='<text font-size="100" font-weight="'+weight+'" font-style="'+(italic?'italic':'normal')+'" font-family="'+font+'" x="'+dx+'" y="'+dy+'"';
       draw=s=>s ? ctx.strokeText(part.text,dx,dy) : ctx.fillText(part.text,dx,dy);
     }
     const escaped=part.text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -115,12 +138,12 @@ function lettering(parts, text, layer, family) {
       draw(width>0);
       svg.push(node+' fill="'+(width?'none':c)+'" stroke="'+(width?c:'none')+'" stroke-width="'+width+'"'+end);
     }
-    if(outline) render(edge,stroke+2*outline);
+    if(halo) render(edge,stroke+2*halo);
     render(fill,stroke);
     svg.push('</g>');
     ctx.restore();
   }
-  return svg.join('');
+  return {svg:svg.join(''),styles};
 }
 
 // Só podem mudar pixels selecionados ou cobertos pela nova inscrição.
@@ -134,7 +157,7 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,g
   const erased=new Set(), tones=[];
   for(const group of ink) {
     const selected=select(group,area,src,W,H,guard);
-    const rgb=color(group.fill??'#ffffff').slice(1).match(/../g).map(v=>parseInt(v,16));
+    const rgb=color(group.fill??(group.inverse?'#000000':'#ffffff')).slice(1).match(/../g).map(v=>parseInt(v,16));
     valid([group.fill,group.sample,group.plate].filter(v=>v!==undefined).length<=1,'Amostra inválida');
     if(group.sample) valid(Array.isArray(group.sample) && group.sample.length===2 &&
        group.sample.every(Number.isInteger),'Amostra inválida');
@@ -162,7 +185,7 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,g
     }
   }
   const layer=createCanvas(W,H);
-  const svg=lettering(parts,r.text,layer,book.fonts?.effect??book.font??'Impact');
+  const {svg,styles}=lettering(parts,r.text,layer,book.fonts?.effect??book.font??'Impact');
   const pixels=layer.getContext('2d').getImageData(0,0,W,H).data;
   let printed=0;
   for(let k=0;k<W*H;k++) {
@@ -178,5 +201,6 @@ export function prepareEffect(r,book,raw,before,allowed,owner,index,rect,plate,g
   valid(printed>0,'Inscrição vazia');
   const crop=createCanvas(w,h);
   crop.getContext('2d').drawImage(layer,x,y,w,h,0,0,w,h);
-  return {layer:crop,x,y,svg,report:{index,role:'effect',text:r.text,area,tones,erased:erased.size,printed}};
+  return {layer:crop,x,y,svg,report:{index,role:'effect',text:r.text,area,tones,lettering:styles,erased:erased.size,printed}};
 }
+

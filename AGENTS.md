@@ -27,7 +27,7 @@ Para fontes em TXT, Markdown, HTML, XHTML, DOCX, ODT, PPTX, PDF, EPUB, SRT ou VT
 
 Para balões de mangá, [onomatopeias na arte](docs/manga.md#onomatopeias-na-arte), fontes, comparação visual e CBZ, siga os [perfis de diagramação](docs/manga.md).
 
-Para imagens avulsas, mangás e páginas digitalizadas, siga os [modos de tradução de imagens](docs/imagens.md). Pergunte se querem páginas localizadas, arte original com tradução abaixo, ambas ou só texto quando isso estiver em aberto. “Gere novas imagens traduzidas” pede cópias com diagramação local sobre a arte original. Não use gerador de imagens, preenchimento generativo ou redesenho sem pedido explícito desse método. Exija a conferência visual e técnica das cópias antes da entrega.
+Para imagens avulsas, mangás e páginas digitalizadas, siga os [modos de tradução de imagens](docs/imagens.md). Pergunte se querem páginas localizadas, arte original com tradução abaixo, ambas ou só texto quando isso estiver em aberto. “Gere novas imagens traduzidas” pede cópias com diagramação local sobre a arte original. Não use gerador de imagens, preenchimento generativo ou redesenho sem pedido explícito desse método. Exija a conferência visual e técnica das cópias antes da entrega. Compare cada coluna da fonte com a máscara, procure resíduos no fundo limpo e leia as quebras no tamanho de leitura. Resolva os alertas de retícula e confira a proporção das onomatopeias.
 
 Para obras em EPUB com entrega em Markdown, siga o [guia de preparação do volume e preservação das ilustrações](docs/traduzir-epub.md).
 

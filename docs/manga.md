@@ -86,7 +86,17 @@ Se falhar, mantenha a entrega pendente. O comando confere consistência e versõ
 
 Inspecione em tamanho de leitura e escala real. Confira acentos, palavras isoladas, pontuação, sobreposições, menores tamanhos, consistência entre páginas, contornos e desenho fora das máscaras. O SVG depende das fontes instaladas no leitor. O PNG fixa a aparência. Registre separadamente efeitos preservados e localização completa.
 
+### Conferência da composição
+
+Em balões ovais, as quebras automáticas favorecem linhas centrais mais largas. O PNG usa o corpo escolhido para o SVG. Abra ambos com a mesma família instalada. Confira a pontuação na borda e compare o peso da fala com o da página anterior. Indique `lang` conforme a edição. As preferências por grupos de palavras do português se aplicam a `pt`, suas variantes e ao padrão sem idioma explícito. Use `lines` quando a pausa ou a intenção exigir outra divisão.
+
+Examine o fundo limpo antes de sobrepor a tradução. Compare cada coluna do original com as máscaras, inclusive os últimos sinais abaixo da fala. Um contador de resíduos igual a zero só informa o que ocorreu dentro delas. Em fundo uniforme, a seleção isolada consulta a borda para evitar sombras de compressão. Em degradês suaves, use `repair: true` com duas bordas opostas livres. Evite essa técnica em rostos, hachuras e retículas.
+
+Para retículas, use uma amostra intacta em `effect.patches[].tile` com `align: true`. Compare a continuidade da borda ampliada e o padrão em tamanho de leitura. Consulte `tones` em `layout.json`, especialmente `tileSize`, `samples` e `phase.error`. Se a fase for incerta, a revisão da entrega localizada exige justificar `toneReview` mesmo sem OCR. Corrija a amostra antes de aprovar uma emenda visível.
+
 ## Onomatopeias na arte
+
+Em partes com fonte, o padrão `fit: "contain"` preserva a proporção e reserva o contorno em pixels dentro do quadro antes da rotação. Ajuste `weight` de 100 a 900 em passos de 100 e `italic` conforme a direção do gesto. Confira `lettering` na prova. Se o efeito ficar pequeno, amplie o quadro ou divida o som em partes. Reserve `fit: "stretch"` para deformação intencional ou reprodução do ajuste anterior. Para traços claros em preto, use `inverse: true` no grupo de tinta, com preenchimento preto por padrão, e defina `fill` branco e `edge` preto na nova inscrição.
 
 Mantenha [effects.mjs](../tools/effects.mjs) ao lado de manga.mjs. Leia o quadro todo antes de separar os caracteres. Identifique o que produz o som ou se a escrita indica movimento, pausa ou reação. Traduza o efeito pelo ritmo e pela intensidade no contexto. Confira repetições uma a uma. Preserve a posição, o peso, a inclinação, o afilamento das pontas, o contorno e a progressão do tamanho. Mantenha a mesma leitura na legenda e na camada localizada.
 
@@ -101,7 +111,7 @@ Na ficha, substitua `keep` por `effect`. As coordenadas abaixo são ilustrativas
 ```
 
 1. Defina `area` em pixels da página para limitar a edição. O retângulo não apaga o desenho. Em cada grupo de `ink`, escolha em `seeds` um ponto [x,y] por traço escuro desconectado. `limit` limita o total de pixels conectados antes da expansão. `threshold` usa brilho de 0 a 255, com padrão 147. `grow` expande a seleção de 0 a 12 pixels. Confira ampliado antes de aumentar esses valores. Rejeite qualquer vazamento para o desenho.
-2. Use `fill` em cor uniforme, branca por padrão. Para textura repetida, use `sample` com [dx,dy] para copiar da página intacta. Para fundo restaurado à parte, indique em `plate` na página o caminho da imagem de mesmas dimensões e no grupo use `plate: true`. Só os pixels selecionados são copiados. Se o traço se fundir ao desenho e não houver separação segura, mantenha a tradução adjacente e registre a pendência.
+2. Use `fill` em cor uniforme, branca por padrão para tinta escura. Para textura repetida, use `sample` com [dx,dy] para copiar da página intacta. Para fundo restaurado à parte, indique em `plate` na página o caminho da imagem de mesmas dimensões e no grupo use `plate: true`. Só os pixels selecionados são copiados. Se o traço se fundir ao desenho e não houver separação segura, mantenha a tradução adjacente e registre a pendência.
    - Use uma única origem de cor por grupo de tinta. Para corrigir trechos específicos, use `patches` dentro de `effect`. Por exemplo, `"patches":[{"box":[40,70,36,40],"tile":[12,14,12,12]}]` repete uma amostra intacta de 12 × 12 pixels apenas na seleção que cruza a caixa. Use `fill` no lugar de `tile` para uma cor lisa. Confira a continuidade da retícula.
    - Em `effect.protect`, liste retângulos em pixels que esse efeito não pode tocar, como olhos e bordas de quadros. Uma interseção interrompe a montagem.
 3. A concatenação dos textos em `parts` deve reproduzir `text`. Escolha `font` instalada e `frame` [esquerda,topo,largura,altura] antes da rotação `angle` em graus. Para letras desenhadas à mão, use `path` em pixels absolutos com comandos M, L, Q, C e Z. Use `stroke` em pixels para traços abertos ou omita para formas preenchidas. `fill`, `edge` e `outline` controlam a tinta, a cor e a largura do contorno. Confira o texto de cada desenho, inclusive a pontuação.

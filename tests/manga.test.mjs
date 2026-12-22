@@ -268,3 +268,18 @@ test("Alinha falas com acentos e contorno assimétrico",t=>{
   for(const {bounds:[x,,w]} of result) assert.ok(Math.abs(x+w/2-100)<1e-6);
   assert.ok(a.bounds[0]>=58);
 });
+
+test("Exige revisão de uma retícula incompatível mesmo sem OCR",t=>{
+  const {page,prepare,step,record}=delivery(t);
+  const ink=[{seeds:[[92,110]],limit:800,grow:0}];
+  const parts=[{text:'V',path:'M 65 180 L 100 220 L 135 180',stroke:7,outline:3}];
+  const patches=[{box:[85,100,20,40],tile:[2,2,10,10],align:true}];
+  page.regions=[{role:'effect',text:'V',effect:{area:[10,10,180,245],ink,parts,patches}}];
+  const sheet=prepare();
+  assert.equal(sheet.alerts.length,1);
+  assert.equal(sheet.alerts[0].toneReview,true);
+  sheet.finalReview=sheet.visualReview=true;
+  sheet.evidence='Retícula examinada com ampliação.';
+  record(sheet);
+  step('verify',false);
+});
