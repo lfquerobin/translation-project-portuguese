@@ -23,14 +23,31 @@ O exemplo mantém os honoríficos e proíbe legendas. Em `manga_details`, use o 
  "manga":{"2.1":"B","5.3":"A"}}
 ```
 
+Execute os comandos na raiz do guia com Python 3.10 ou superior. Salve o exemplo como `input.json`. As duas primeiras consultas funcionam sem instalar o pacote ou criar a obra.
+
 ```sh
-python -m translation_project manga --menu --mode advanced --preset balanced
-python -m translation_project configurar --project Hana --request input.json
-python -m translation_project manga --request input.json --sheet source.json --page 2 --preview proof
-python -m translation_project configurar --project Hana --request confirmed.json --apply --sheet source.json --output book.json
+python -m src.translation_project manga --menu --mode advanced --preset balanced
+python -m src.translation_project configurar --project Hana --request input.json
+```
+
+Para a prova, instale as [dependências visuais na raiz do guia](../README.md#conferir-a-composição-visual), para que o comando encontre os pacotes usados por `tools/manga.mjs`. Prepare [os recursos](manga.md) e uma ficha `source.json` com pelo menos duas páginas. Escolha uma pasta de prova nova.
+
+```sh
+python -m src.translation_project manga --request input.json --sheet source.json --page 2 --preview proof
+```
+
+Inspecione a prova. Depois da confirmação, copie o pedido para `confirmed.json`, acrescente `"confirm": true` e use o valor de `base` da simulação. Mantenha `book.json` junto à ficha de origem.
+
+```sh
+python -m src.translation_project configurar --project Hana --request confirmed.json --apply --sheet source.json --output book.json
 node tools/manga.mjs build book.json out
-python -m translation_project manga --sheet book.json --layout out/layout.json
+python -m src.translation_project manga --sheet book.json --layout out/layout.json
 node tools/delivery.mjs prepare book.json out review.json
+```
+
+Preencha `review.json` após revisar a edição completa. Só então verifique a entrega.
+
+```sh
 node tools/delivery.mjs verify book.json out review.json
 ```
 

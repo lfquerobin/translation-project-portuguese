@@ -14,6 +14,9 @@ Para executar o projeto, consulte os [testes locais](../README.md#testes-locais)
 | Versão 1.0.0 | Atualização da versão do pacote. | `c92eb03` |
 | Revisão por cena | Filtros por ciclo, ponto de vista e conhecimento, busca de termos afetados e importação por bloco. | `8930da7` |
 | Avaliação de alterações | [Comparação cega com Re:Zero](regressao-rezero.md) e apuração por capítulo e critério. | `f7ee2cc` |
+| Configuração por obra | [Catálogo de mangá](manga-setup.md), prova por página e integração com as preferências da edição. | `7737fb8` |
+| Portabilidade | Saída UTF-8 nos comandos de configuração, entrelinha em quebras fixas horizontais e descoberta de testes visuais. | `7cf341e` |
+| Fontes de teste | Seleção de uma família com caracteres latinos para a prova de posicionamento. | `512978c` |
 
 ## Compatibilidade
 

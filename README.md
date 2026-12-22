@@ -1,12 +1,19 @@
 # Tradução literária para o português
 
-Consulte a [configuração inicial](docs/configuracao.md) para preparar, importar ou retomar preferências editoriais. Use o comando `traducao configurar --help` ou o configurador local. Em projetos manuais, registre as escolhas em `CONFIG.md`.
-
-[Diagramação de mangá](docs/visual-pipeline.md) com análise por página, revisão por região, camadas editáveis e comparação entre versões.
-
 Português · [English](#literary-translation-into-portuguese)
 
-Guia para traduzir literatura de qualquer idioma para o português. O padrão é o português brasileiro. Respeite a variedade escolhida para a obra. Cada obra ou versão em trabalho tem seu próprio repositório, com os textos, as fontes, o glossário e o registro das revisões.
+Traduza literatura de qualquer idioma para o português. O padrão é o português brasileiro. Para um trecho avulso, basta indicar a tarefa e colar o texto. Para uma obra contínua, mantenha fontes, glossário e revisões em um repositório por obra ou edição.
+
+## Configurar uma obra
+
+Na [configuração inicial](docs/configuracao.md), reaproveite as decisões da edição e pergunte apenas o que falta. Confira a prévia antes de salvar. No fluxo manual, registre as escolhas em `CONFIG.md`.
+
+| Tipo de obra | O que escolher | Menu na raiz do guia |
+| --- | --- | --- |
+| [Light novel](docs/light-novel.md) | Voz, tratamento, diálogos e apresentação em 31 perguntas | `python -m src.translation_project novel --menu` |
+| [Mangá](docs/manga-setup.md) | Tradução, balões, inscrições e entrega em até 60 perguntas | `python -m src.translation_project manga --menu --mode advanced --preset balanced` |
+
+Os menus só exibem opções. Em mangá, use `quick` para 6 perguntas, `guided` para 26 ou `advanced` para 60. Confira uma página pelo [fluxo visual](docs/visual-pipeline.md) antes de compor o capítulo.
 
 ## Comece com uma cena
 
@@ -32,11 +39,11 @@ Consulte [perfis e dependências de diagramação](docs/manga.md) e [configuraç
 
 ## Skill multilíngue na Agensi
 
-Este guia tem como foco a tradução literária **para o português**. A skill [Literary Translation](https://agensi.io/skills/literary-translation), à venda na Agensi, amplia o mesmo método de tradução, revisão e retradução para **qualquer par de idiomas** que seu agente de IA domine.
+Este guia tem como foco a tradução literária **para o português**. A skill [Literary Translation](https://agensi.io/skills/literary-translation), disponível gratuitamente na Agensi, amplia o mesmo método de tradução, revisão e retradução para **qualquer par de idiomas** que seu agente de IA domine.
 
 Você pode, por exemplo, pedir ao agente que traduza um conto do japonês para o francês e discutir as escolhas de tradução em português.
 
-A compra é opcional. Você pode usar este guia e suas ferramentas locais sem adquirir a skill.
+O guia e as ferramentas locais funcionam sem a skill.
 
 ## Referências
 
@@ -90,7 +97,7 @@ Em obras com cadastro v2, comece com `traducao contexto preparar nova --projeto 
 Com Python 3.10 ou mais recente, execute o comando abaixo na raiz do guia.
 
 ```powershell
-python -B -m unittest discover -s tests -v
+python -B -X utf8 -m unittest discover -s tests -v
 ```
 
 A suíte usa arquivos sintéticos em pastas temporárias para testar o fluxo da obra e a leitura de EPUBs, documentos e legendas. Os testes de extração de PDF são pulados quando o [PyMuPDF](docs/pdf.md) está ausente.
@@ -105,7 +112,20 @@ python -B tools/validar_repositorio.py
 python -B tools/validar_repositorio.py --instalacao
 ```
 
-O teste de instalação procura `traducao` no PATH. A demonstração integrada usa uma obra sintética e roda com `python -B -m unittest discover -s tests -p test_fluxo.py -v`. O teste cobre inicialização, importação EPUB, migração, validação, vistas e consulta à memória.
+O teste de instalação procura `traducao` no PATH. A demonstração integrada usa uma obra sintética e roda com `python -B -X utf8 -m unittest discover -s tests -p test_fluxo.py -v`. O teste cobre inicialização, importação EPUB, migração, validação, vistas e consulta à memória.
+
+### Conferir a composição visual
+
+Na raiz do guia, use Node.js 18 ou superior. Para o teste básico sem pacotes extras, execute `node --test tests/imagens.test.mjs`. Para rodar todos os testes visuais, incluindo PDF, instale as dependências na raiz e rode a suíte em `tests`.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts "@napi-rs/canvas@0.1.100" jszip@3.10.1 pdf-lib@1.17.1
+cd tests
+node --test
+cd ..
+```
+
+A [validação do GitHub](.github/workflows/validacao.yml) combina Ubuntu e Windows com Python 3.10 e 3.14. Ela executa os arquivos `tests/*.test.mjs` e a suíte Python com `EXIGIR_CONTRATO=1`. Os casos sintéticos verificam, entre outros pontos, a saída UTF-8 redirecionada e o espaço para acentos e descendentes em linhas distintas. A [inspeção das páginas reais](docs/manga.md) continua necessária.
 
 ## Ferramentas locais
 
@@ -141,6 +161,17 @@ Para usos comerciais fora dessas permissões, [solicite autorização ao autor](
 
 This guide covers literary translation from any language into Portuguese. Brazilian Portuguese is the default. Follow the variety chosen for each work. Keep a separate repository for each work or edition, including source texts, translations, glossary and review history. The linked guides and command names are in Portuguese.
 
+## Set up a project
+
+For a standalone passage, skip setup. For an ongoing work, [reuse the edition’s decisions](docs/configuracao.md), ask only what is missing and preview the settings before saving. For manual projects, keep the choices in `CONFIG.md`.
+
+| Work | Decisions | Read-only menu at the guide root |
+| --- | --- | --- |
+| [Light novel](docs/light-novel.md) | Voice, forms of address, dialogue and presentation in 31 questions | `python -m src.translation_project novel --menu` |
+| [Manga](docs/manga-setup.md) | Wording, balloons, lettering and delivery in up to 60 questions | `python -m src.translation_project manga --menu --mode advanced --preset balanced` |
+
+For manga, use `quick` for 6 questions, `guided` for 26 or `advanced` for 60. Check a representative page in the [visual workflow](docs/visual-pipeline.md) before rendering the chapter.
+
 ## Start with a scene
 
 > Translate just the dialogue into Brazilian Portuguese. “You promised!” “I promised to try.”
@@ -165,11 +196,11 @@ See [lettering profiles and dependencies](docs/manga.md) and [chapter setup](doc
 
 ## Multilingual skill on Agensi
 
-This guide focuses on translating literature **into Portuguese**. [Literary Translation](https://agensi.io/skills/literary-translation), available on Agensi, extends the translation, review and retranslation method to **any language pair** your AI agent handles well.
+This guide focuses on translating literature **into Portuguese**. [Literary Translation](https://agensi.io/skills/literary-translation), available for free on Agensi, extends the translation, review and retranslation method to **any language pair** your AI agent handles well.
 
 For example, you can ask the agent to translate a Japanese story into French and discuss the choices in Portuguese.
 
-The purchase is optional. You can use this guide and its local tools independently.
+You can use the guide and its local tools independently of the skill.
 
 ## References
 
@@ -223,7 +254,7 @@ For v2 projects, start with `traducao contexto preparar nova --projeto "../tradu
 Run the following at the repository root with Python 3.10 or later.
 
 ```powershell
-python -B -m unittest discover -s tests -v
+python -B -X utf8 -m unittest discover -s tests -v
 ```
 
 The suite uses synthetic files in temporary folders to test the project workflow and read EPUBs, documents and subtitles. PDF extraction tests are skipped when [PyMuPDF](docs/pdf.md) is unavailable.
@@ -238,7 +269,20 @@ python -B tools/validar_repositorio.py
 python -B tools/validar_repositorio.py --instalacao
 ```
 
-The installation test looks for `traducao` on PATH. Run the integrated demo with `python -B -m unittest discover -s tests -p test_fluxo.py -v`. It uses a synthetic work to test initialization, EPUB import, migration, validation, views and memory lookup.
+The installation test looks for `traducao` on PATH. Run the integrated demo with `python -B -X utf8 -m unittest discover -s tests -p test_fluxo.py -v`. It uses a synthetic work to test initialization, EPUB import, migration, validation, views and memory lookup.
+
+### Check visual composition
+
+Use Node.js 18 or later at the repository root. Run `node --test tests/imagens.test.mjs` for a basic check without extra packages. For the complete visual suite, including PDF, install the dependencies together and run the tests from the same directory.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts "@napi-rs/canvas@0.1.100" jszip@3.10.1 pdf-lib@1.17.1
+cd tests
+node --test
+cd ..
+```
+
+[GitHub Actions](.github/workflows/validacao.yml) runs on Ubuntu and Windows with Python 3.10 and 3.14. It discovers `tests/*.test.mjs` and runs the Python suite with `EXIGIR_CONTRATO=1`. Synthetic cases cover redirected UTF-8 output and line spacing when accents and descenders fall on different lines. [Inspect the actual pages](docs/manga.md) separately.
 
 ## Local tools
 
