@@ -100,6 +100,24 @@ class TextChoices(unittest.TestCase):
         self.assertIn('???: [“Aqui”, eu disse.]',result['markdown'])
         self.assertTrue(result['checks'])
 
+    def test_concealed_identity_keeps_label_and_evidence_private(self):
+        c = chapter()
+        block = dict(kind="dialogue", text="Quem vem lá?", speaker="???",
+                     speaker_status="narrative_anonymity", speaker_evidence="Voz atrás da porta, §3")
+        c["blocks"] = [block]
+        for option in ("D", "E"):
+            proof = render({"3.1":option}, DETAILS, c)
+            self.assertFalse(proof["checks"])
+            self.assertIn("???", proof["markdown"])
+            self.assertNotIn("porta", proof["markdown"])
+        for patch in ({"speaker_evidence":" "}, {"speaker_evidence":True},
+                      {"speaker_status":"pending"}, {"speaker_status":None}):
+            c["blocks"] = [dict(block, **patch)]
+            self.assertTrue(render({"3.1":"D"}, {}, c)["checks"])
+        del block["speaker"]
+        c["blocks"] = [block]
+        self.assertTrue(render({"3.1":"D"}, {}, c)["checks"])
+
     def test_paragraphs(self):
         for letter, first, second in [('A','\n\n','\n\n'), ('B',' ','\n\n'), ('C','\n\n',' ')]:
             text = draft({'4.1':letter})['markdown']

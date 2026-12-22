@@ -246,7 +246,13 @@ def render(choices, details, chapter):
             if kind in ("dialogue","thought"):
                 code = "3.1" if kind == "dialogue" else "3.2"
                 if speaker == "???" and "{speaker}" in string(style,code):
-                    checks.append(f"{code} · {where} speaker")
+                    # A concealed identity is deliberate only with a recorded source cue.
+                    evidence = block.get("speaker_evidence")
+                    concealed = (kind == "dialogue" and block.get("speaker") == "???"
+                                 and block.get("speaker_status") == "narrative_anonymity"
+                                 and isinstance(evidence, str) and evidence.strip())
+                    if not concealed:
+                        checks.append(f"{code} · {where} speaker")
                 content = template(style, dict(text=content, speaker=speaker), code, True)
             if kind == "heading":
                 content = "## "+content
