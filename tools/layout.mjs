@@ -54,7 +54,15 @@ export function fit(ctx,p,W,r,book) {
     }
     const glyphs=words.map(metrics);
     const leading=style.leading??(role==='hesitation'?1.34:bubble?1.10:1.17);
-    const step=Math.ceil(Math.max(size*leading,...glyphs.map(m=>m.asc+m.desc+1)));
+    let step=Math.ceil(Math.max(size*leading,...glyphs.map(m=>m.asc+m.desc+1)));
+    if(breaks?.length && !angle && role!=='effect') {
+      // Nas quebras fixas, o acento mais alto e a maior descendente podem estar em linhas distintas.
+      // Reserve uma linha de base comum antes de medir o contorno.
+      const edges=[0,...breaks,words.length];
+      const rows=edges.slice(1).map((end,i)=>metrics(words.slice(edges[i],end).join(' ')));
+      const asc=Math.max(...rows.map(m=>m.asc)), desc=Math.max(...rows.map(m=>m.desc));
+      if(asc-step/2>step/2-desc) step=Math.ceil(asc)+Math.ceil(desc);
+    }
     const balance=bubble && !breaks && words.length>1;
     const full=balance ? metrics(words.join(' ')).width : 0;
     const gap=balance ? metrics(' ').width : 0;

@@ -203,6 +203,11 @@ def menu(choices=None, lang="pt"):
 
 
 if __name__ == "__main__":
+    import sys
+    # Isolated Python ignores PYTHONUTF8 on redirected Windows streams.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lang", choices=("pt", "en"), default="pt")

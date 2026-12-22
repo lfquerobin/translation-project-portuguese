@@ -313,4 +313,10 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    # Isolated Python ignores PYTHONUTF8 on redirected Windows streams.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8-sig")
     main()

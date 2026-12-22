@@ -279,6 +279,11 @@ def executar_memoria(args, dados, raiz):
 
 
 def main(argv=None):
+    # Preserve o UTF-8 da CLI também em pipes do Windows.
+    if argv is None:
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors=stream.errors)
     parser = argparse.ArgumentParser(prog="traducao", description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("configurar", help="prévia e preferências da obra")

@@ -28,7 +28,15 @@ jobs:
       - run: python -m pip install ".[validacao]"
       - run: node --test tests/imagens.test.mjs
       - run: npm install --no-save --package-lock=false --ignore-scripts "@napi-rs/canvas@0.1.100" jszip@3.10.1 pdf-lib@1.17.1
-      - run: node --test tests/manga.test.mjs
+      - name: Executar todos os testes visuais
+        shell: python
+        run: |
+          from pathlib import Path
+          import subprocess
+          tests = sorted(str(p) for p in Path("tests").glob("*.test.mjs"))
+          if not tests:
+              raise SystemExit("*.test.mjs")
+          subprocess.run(["node", "--test", *tests], check=True)
       - run: python -B -m unittest discover -s tests -v
         env:
           EXIGIR_CONTRATO: '1'
