@@ -18,7 +18,12 @@ def _text(value, key, limit=200):
     return value.strip()
 
 
-def resolve(request: dict, project: dict, lang='pt') -> dict:
+def resolve(request: dict, project: dict, lang="pt") -> dict:
+    bridge = runpy.run_path(str(Path(__file__).with_name("novel_setup.py")))
+    return bridge["resolve_novel"](_base, request, project, lang)
+
+
+def _base(request: dict, project: dict, lang='pt') -> dict:
     """Resolve one scope. The caller validates identity and chooses whether to persist."""
     c = runpy.run_path(str(Path(__file__).with_name("setup_catalog.py")))
     fields, visual, presets = c["FIELDS"], c["VISUAL"], c["PRESETS"]

@@ -93,6 +93,14 @@ def impact(previous, settings):
     for key in sorted(set(previous) | set(settings)):
         if previous.get(key) != settings.get(key):
             group = next((k for k, fields in groups.items() if key in fields.split()), "editorial")
+            if key.startswith("ln:"):
+                number = key.split(":")[-1]
+                if number.startswith("5."):
+                    group = "layout"
+                elif number in ("4.3", "4.4"):
+                    group = "export"
+                elif number.startswith("7.") or number in ("8.2", "8.3"):
+                    group = "management"
             result.setdefault(group, []).append(key)
     return result
 
@@ -174,7 +182,7 @@ def run(args):
         req = stored["request"]
     if args.request:
         incoming = parse(args.request.read_bytes())
-        for key in ("answers","facts"):
+        for key in ("answers","facts","novel","details"):
             if key in incoming:
                 incoming[key] = {**req.get(key, {}), **incoming[key]}
         req.update(incoming)

@@ -1,0 +1,110 @@
+"""Exercise the saved preferences, CLI, local output and version history."""
+from pathlib import Path
+import json
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+LIB=ROOT/'src/translation_project'
+CAT=runpy.run_path(str(LIB/'novel_catalog.py'))
+BASE={'work':'Night','edition':'1','profile':'light_novel','answers':{
+    'source_language':'ja','target_language':'pt-BR','delivery':'text','formats':['md']},
+    'confirm':True}
+
+
+class NovelIntegration(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name)
+        self.project=self.root/'work'
+        self.sheet=self.root/'chapter.json'
+        self.chapter={'number':1,'volume':1,'title':'Chuva','unit':'C01',
+                      'blocks':[{'kind':'dialogue','speaker':'Yui','text':'Oi!'}],
+                      'reviewed':True,'approved':True}
+        self.out=self.root/'result'
+
+    def cli(self,cmd,*args,code=0):
+        p=subprocess.run([sys.executable,'-IBS',str(LIB/(cmd+'.py')),'--project',str(self.project),
+                          *map(str,args)],capture_output=True,encoding='utf-8')
+        self.assertEqual(p.returncode,code,p.stderr or p.stdout[:200])
+        if code!=2:
+            return p.stdout if '--menu' in args else json.loads(p.stdout)
+
+    def configure(self,request,*args,code=0):
+        file=self.root/'prefs.json'
+        file.write_text(json.dumps(request),encoding='utf-8')
+        return self.cli('configure','--request',file,*args,code=code)
+
+    def compose(self,*args,code=0):
+        self.sheet.write_text(json.dumps(self.chapter),encoding='utf-8')
+        return self.cli('novel','--chapter',self.sheet,*args,code=code)
+
+    def test_menu_and_export(self):
+        cfg=self.configure(dict(BASE,mode='advanced'),'--apply')
+        self.assertEqual(len(cfg['novel']),31)
+        menu=self.cli('novel','--menu')
+        self.assertEqual(menu.count('★'),31)
+        self.assertEqual(sum(s.startswith('- ') for s in menu.splitlines()),111)
+        proof=self.compose('--out',self.out)
+        path=Path(proof['written'])
+        self.assertEqual(path.name,'01 - Chuva.md')
+        self.assertIn('「Oi!」',path.read_text(encoding='utf-8'))
+        self.assertEqual(path.parent.name,'V01-C01-v001')
+        self.compose('--out',self.out,code=2)
+        self.chapter['version']=2
+        self.assertIn('v002',self.compose('--out',self.out)['written'])
+
+    def test_scope_history(self):
+        self.configure(BASE,'--apply')
+        self.configure(dict(scope='chapter',unit='C01',novel={'3.1':'D'},confirm=True),'--apply')
+        self.compose(code=2)
+        self.assertIn('Yui: [Oi!]',self.compose('--scope','chapter','--unit','C01')['markdown'])
+        self.cli('configure','--rollback','1','--apply')
+        self.assertIn('「Oi!」',self.compose()['markdown'])
+
+    def test_history_safeguard(self):
+        self.configure(dict(BASE,novel={'8.3':'C','7.3':'A'}),'--apply')
+        first=Path(self.compose('--out',self.out)['written'])
+        self.assertFalse((first.parent/'review.json').exists())
+        self.chapter['blocks'][0]['text']='Olá!'
+        self.compose('--out',self.out)
+        self.assertEqual(len((first.parent/'V01-C01.history.jsonl').read_text().splitlines()),2)
+        self.assertIn('Olá!',first.read_text(encoding='utf-8'))
+        first.write_text('manual',encoding='utf-8')
+        self.compose('--out',self.out,code=2)
+        self.assertEqual(first.read_text(),'manual')
+
+    def test_unresolved(self):
+        preview=self.configure(dict(BASE,novel={'3.1':'E'}))
+        self.assertIn('ln:detail:3.1',preview['pending'])
+        self.configure(dict(BASE,novel={'3.1':'Z'}),'--apply',code=2)
+        self.configure(dict(BASE,novel={'3.1':'E'},details={'3.1':'{speaker} > {text}'}),'--apply')
+        self.assertIn('Yui > Oi!',self.compose()['markdown'])
+        self.chapter['reviewed']=False
+        self.compose('--out',self.out,code=2)
+        self.assertFalse(self.out.exists())
+
+    def test_assets(self):
+        self.configure(dict(BASE,novel={'5.1':'D','8.3':'B'}),'--apply')
+        self.chapter.update(date='2026-12-22')
+        self.chapter['blocks'].append(dict(kind='image',source='a.png',localized='b.png'))
+        self.compose('--out',self.out,code=2)
+        (self.root/'b.png').write_bytes(b'fixture')
+        path=Path(self.compose('--out',self.out)['written'])
+        self.assertIn('2026-12-22',str(path))
+        self.assertEqual(next((path.parent/'illustrations').glob('*.png')).read_bytes(),b'fixture')
+
+    def test_draft_and_import(self):
+        req=dict(BASE,novel={'3.1':'B','2.1':'B'})
+        self.configure(req,'--save-draft')
+        self.configure(dict(confirm=True,novel={'1.2':'B'}),'--resume','--apply')
+        saved=self.cli('configure')
+        self.assertEqual(saved['novel']['3.1'],'B')
+        self.project=self.root/'second'
+        new=self.configure({**BASE,'import':{'settings':saved['settings'],'keys':['ln:3.1']}},'--apply')
+        self.assertEqual(new['novel']['3.1'],'B')
+        self.assertEqual(new['novel']['2.1'],'A')

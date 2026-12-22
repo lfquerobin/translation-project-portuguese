@@ -1,5 +1,7 @@
 # Configurar uma obra de tradução
 
+Para uma light novel, siga o [catálogo avançado de 31 perguntas](light-novel.md).
+
 **Para um trecho avulso, pule o cadastro.** Para uma obra contínua, aproveite o que já foi decidido, pergunte só o que muda o trabalho e apresente um resumo antes de gravar. Os 16 passos abaixo servem para consulta. Uma conversa curta pode resolver vários de uma vez.
 
 ## 1. Identificar o que já existe
