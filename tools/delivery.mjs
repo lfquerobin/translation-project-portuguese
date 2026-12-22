@@ -1,0 +1,115 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { resolve, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const json = bytes => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+const check = (ok, message) => { if (!ok) throw Error(message); };
+
+function plan(book) {
+  const {mode, method, formats} = book.delivery ?? {};
+  check(['original','localized','both'].includes(mode) && method === 'local' &&
+    Array.isArray(formats) && formats.length && new Set(formats).size === formats.length &&
+    formats.every(f => ['png','cbz','pdf','epub','html'].includes(f)) &&
+    formats.includes('html') === (mode !== 'localized') &&
+    formats.some(f => f !== 'html') === (mode !== 'original') &&
+    ['pdf','epub'].every(f => formats.includes(f) === Boolean(book[f])), 'Modo, método ou formatos de entrega local inválidos');
+  const ids = book.pages.map((_,i) => String(i+1).padStart(4,'0'));
+  return formats.flatMap(f => f === 'png' ? ids.map(id => id+'.png') :
+    f === 'html' ? 'original.html' : 'localized.'+f);
+}
+
+function inputs(file, sheet, book) {
+  const base = dirname(resolve(file));
+  const digest = name => hash(readFileSync(resolve(base,name)));
+  return {
+    sheet: hash(sheet),
+    sources: book.pages.map(p => digest(p.image)),
+    plates: book.pages.map(p => p.plate ? digest(p.plate) : null),
+    memory: book.memory ? digest(book.memory) : null
+  };
+}
+
+function proofs(book) {
+  return [...new Set([...plan(book), 'original.html', 'layout.json', 'compare.html', 'memory.json',
+    ...book.pages.map((_,i) => String(i+1).padStart(4,'0')+'.png')])];
+}
+
+// Vincule a revisão à composição e aos formatos solicitados.
+export function begin(file, sheet, book) {
+  const names = proofs(book);
+  const receipt = {inputs:inputs(file,sheet,book), outputs:{}};
+  if (book.delivery.mode === 'original') {
+    for (const page of book.pages) {
+      page.regions = page.regions.map(r => ({text:r.text,source:r.source,keep:true}));
+    }
+  }
+  return {
+    record(name, data) {
+      if (names.includes(name)) receipt.outputs[name] = hash(data);
+    },
+    finish(save) {
+      check(names.every(name => receipt.outputs[name]), 'Prova incompleta');
+      save('delivery.json', JSON.stringify(receipt,null,2));
+    }
+  };
+}
+
+function pending(file,out) {
+  const sheet = readFileSync(file), book = json(sheet);
+  const artifacts = plan(book);
+  const read = name => readFileSync(join(out,name));
+  const expected = {
+    inputs:inputs(file,sheet,book),
+    outputs:Object.fromEntries(proofs(book).map(name => [name,hash(read(name))]))
+  };
+  check(isDeepStrictEqual(json(read('delivery.json')),expected), 'Prova, insumos ou revisão alterados');
+  const layout = json(read('layout.json'));
+  check(layout.length === book.pages.length, 'Prova incompleta');
+  const alerts = [];
+  for (const [i,page] of layout.entries()) {
+    const regions = book.pages[i].regions;
+    check(page.outsideRegions === 0 && page.report.length === regions.length, 'Prova incompleta');
+    if (book.delivery.mode === 'original') continue;
+    check(page.changedPixels > 0 || regions.every(r => r.keep), 'Página sem localização');
+    for (const item of page.report) {
+      if (item.keep || item.audit?.review || item.audit?.clean?.japanese) {
+        alerts.push({page:page.id,region:item.index,keep:!!item.keep,
+          residual:item.audit?.residual ?? null,ocr:item.audit?.clean?.text ?? '',resolution:''});
+      }
+    }
+  }
+  return {build:hash(read('delivery.json')),mode:book.delivery.mode,artifacts,
+          finalReview:false,visualReview:false,evidence:'',alerts};
+}
+
+function main([action,file,out,path,...extra]) {
+  check(['prepare','verify'].includes(action) && file && out && path && !extra.length,
+        'node delivery.mjs prepare|verify book.json out review.json');
+  const review = pending(file,out);
+  if (action === 'prepare') {
+    writeFileSync(path,JSON.stringify(review,null,2),{flag:'wx'});
+    console.log(JSON.stringify({status:'pending',alerts:review.alerts.length}));
+    return;
+  }
+  const actual = json(readFileSync(path));
+  const detailed = s => typeof s === 'string' && s.trim().length >= 12;
+  check(actual.finalReview === true && actual.visualReview === true && detailed(actual.evidence),
+        'Registre as duas revisões e a evidência');
+  review.finalReview = review.visualReview = true;
+  review.evidence = actual.evidence;
+  for (const [i,item] of review.alerts.entries()) {
+    const note = actual.alerts?.[i]?.resolution;
+    check(detailed(note), 'Justifique cada alerta visual');
+    item.resolution = note;
+  }
+  check(isDeepStrictEqual(review,actual), 'Prova, insumos ou revisão alterados');
+  console.log(JSON.stringify({status:'verified',artifacts:review.artifacts,build:review.build}));
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try { main(process.argv.slice(2)); }
+  catch (e) { console.error(e.message); process.exitCode=1; }
+}

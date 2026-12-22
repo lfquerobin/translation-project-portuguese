@@ -1,6 +1,6 @@
 # Diagramação por capítulo
 
-Faça a [revisão editorial](manga.md) separadamente da composição. Copie os cinco módulos manga, effects, art, studio e editions com extensão .mjs para uma pasta privada. Use fichas locais conferidas.
+Faça a [revisão editorial](manga.md) separadamente da composição. Copie os seis módulos manga, effects, art, studio, editions e delivery com extensão .mjs para uma pasta privada. Use fichas locais conferidas.
 
 ## Preparação
 

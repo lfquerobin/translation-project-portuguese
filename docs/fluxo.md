@@ -1,5 +1,19 @@
 # Tradução e revisão por unidade
 
+## Combinar a entrega
+
+Antes de iniciar qualquer tradução, identifique o que será lido e o que o usuário receberá. Aplique primeiro o pedido atual, depois a preferência confirmada para a obra e por fim o combinado na conversa. Aproveite as escolhas compatíveis e não repita perguntas já resolvidas. Uma frase colada para tradução direta pode ser respondida no chat. “Mantenha a formatação deste DOCX” define uma nova cópia DOCX. Se ainda houver dúvida, pergunte apenas o que falta e aguarde, inclusive ao trabalhar com agentes.
+
+- Em livros, PDFs e documentos, confirme o recorte e ofereça formatos viáveis, como uma cópia no formato de origem, DOCX editável ou Markdown. Para legendas, distinga o arquivo com tempos preservados da transcrição. Para capítulos na web, diferencie resposta no chat de arquivo por capítulo ou volume.
+- Para [páginas ilustradas](imagens.md), diferencie modo, formatos e método. “Traduza este mangá” deixa a apresentação em aberto. “Entregue novas imagens com os balões traduzidos” já pede cópias localizadas. Se ainda faltar o formato, pergunte “Quer páginas em PNG, um CBZ, um PDF ou alguma combinação?”.
+- Confira acesso às fontes, capacidade de composição, exportação e inspeção dos arquivos combinados. Se uma delas faltar, explique o limite, ofereça alternativas concretas e aguarde a escolha. Não substitua um arquivo por texto ou uma composição local por geração de imagens por conta própria.
+
+Em projeto, registre o acordo e seu alcance na fonte de verdade da obra. No cadastro v2, use por exemplo `convencoes.entrega` com `{"mode":"localized","method":"local","formats":["png","cbz"]}`. Copie a escolha aplicável para `delivery` na ficha de [diagramação](manga.md). Para entregas sem diagramação de imagem, use por exemplo `{"mode":"text","formats":["chat"]}` ou `{"mode":"document","formats":["docx"]}` apenas no registro editorial. O campo registra uma preferência, não comprova produção ou revisão.
+
+Recupere a escolha ao retomar, inclusive após troca de agente. Mantenha-a no lote, sem abrir fontes futuras. Em pedido avulso, controle o acordo em memória. Uma exceção por página não muda a obra inteira. Se o pedido mudar, delimite os arquivos afetados, preserve os anteriores e repita a montagem, a revisão e as verificações pertinentes nas novas cópias.
+
+## Escolher a atividade
+
 Escolha uma atividade. Use as [dez passagens](../AGENTS.md#traduzir-e-aprovar-por-capítulo) para conduzir a leitura. Depois da finalização, faça a [revisão final obrigatória](revisao.md#revisão-final-obrigatória) mesmo quando a redação puder ficar intacta. Confira os [critérios de entrega](../AGENTS.md#registrar-e-entregar) para decidir o que pode encerrar. A obra pode exigir cotejos adicionais.
 
 | Atividade e entradas | Ações | Evidência mínima | Quando encerrar | Se houver impedimento |

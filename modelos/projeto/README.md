@@ -3,6 +3,7 @@
 - **Versão ou edição:** a confirmar.
 - **Idioma original:** a confirmar.
 - **Idioma de destino:** português brasileiro.
+- **Entrega:** confirme o modo, os formatos e o método nas [convenções](AGENTS.md) antes de traduzir.
 - **Situação:** em preparação.
 
 ## Retomada

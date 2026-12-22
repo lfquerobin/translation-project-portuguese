@@ -1,6 +1,6 @@
 # Diagramação de mangá e outros perfis
 
-Siga os [dois modos de tradução](imagens.md). Defina unidade e sentido de leitura. Confira falantes, pausas, revelações entre quadros e continuidade. Só reúna unidades já revisadas. Uma prova de montagem ainda precisa de revisão visual.
+[Combine a entrega](imagens.md) antes de traduzir. “Novas imagens traduzidas” pede cópias com diagramação local, sem recriar a página. Defina unidade e sentido de leitura. Confira falantes, pausas, revelações entre quadros e continuidade. Só reúna unidades já revisadas. Uma prova de montagem ainda precisa de revisão visual.
 
 | Perfil | Ponto de partida |
 | --- | --- |
@@ -14,7 +14,7 @@ Siga os [dois modos de tradução](imagens.md). Defina unidade e sentido de leit
 
 Leia em sequência somente as páginas autorizadas. Antes de diagramar, identifique falante, interlocutor, sujeito implícito, ação e revelação em cada quadro. Confira a passagem do último quadro aprovado para a entrada seguinte. Confronte o furigana com o desenho e as leituras anteriores. Distinga grafia de nome e leitura. Registre formalidade, contrações, pausas, pronomes e mudanças de emoção. Leia em voz alta sem olhar o original e depois confira negação, condição, autoria da ação, humor e tempo da resposta. Se faltar espaço, mude primeiro a quebra. Tente uma versão mais curta e confira o sentido de volta. Preserve a condição até em balão apertado. Uma divisão possível é “E SE EU FOR… / O QUE VOCÊ / VAI FAZER?”. Compare a densidade dos balões na dupla em tamanho de leitura.
 
-Mantenha [studio.mjs](../tools/studio.mjs), [art.mjs](../tools/art.mjs) e [editions.mjs](../tools/editions.mjs) junto dos dois módulos de diagramação. Eles cuidam da memória local, da análise dos pixels e das edições opcionais. Siga o [procedimento por capítulo](capitulo-manga.md) para configurar os campos e revisar.
+Mantenha [studio.mjs](../tools/studio.mjs), [art.mjs](../tools/art.mjs), [editions.mjs](../tools/editions.mjs) e [delivery.mjs](../tools/delivery.mjs) junto dos dois módulos de diagramação. Siga o [procedimento por capítulo](capitulo-manga.md) para configurar os campos e revisar.
 
 ## Preparar a página
 
@@ -30,7 +30,8 @@ Use JPEG ou PNG estático, na orientação correta, e fichas locais confiáveis.
 Salve a ficha em UTF-8 com caminhos relativos a ela. Liste as falas e efeitos na ordem de leitura. Exemplo com efeito mantido na arte e traduzido na legenda.
 
 ```json
-{"title":"01","profile":"manga","size":24,"min":15,"pages":[
+{"title":"01","profile":"manga","size":24,"min":15,
+ "delivery":{"mode":"both","method":"local","formats":["html","png"]},"pages":[
   {"image":"01.jpg","regions":[
     {"source":"待って！","text":"Espere!","role":"shout","box":[30,40,155,180],"masks":[[88,65,40,120]]},
     {"source":"ドン","text":"BUM","role":"effect","keep":true}
@@ -50,7 +51,34 @@ node manga.mjs build livro.json pasta-nova
 
 Se houver colisão ou estouro, corrija a ficha e repita em nova pasta. Considere provisórias as páginas de uma execução interrompida.
 
-No modo original, entregue `original.html`. No localizado, use os PNGs numerados, os SVGs editáveis ou `localized.cbz`. Para ambos, entregue as duas versões. Abra `compare.html` junto dos PNGs e confira em `layout.json` as fontes efetivas, quebras e regiões preservadas. O compositor compara os pixels com a página decodificada e interrompe a montagem se detectar mudanças fora das caixas e máscaras. Danos dentro delas exigem inspeção visual. Mantenha as provas internas separadas da entrega.
+A montagem produz provas. Abra `compare.html` junto dos PNGs e confira em `layout.json` as fontes efetivas, quebras e regiões preservadas. O compositor compara os pixels com a página decodificada e interrompe a montagem se detectar mudanças fora das caixas e máscaras. Danos dentro delas exigem inspeção visual. Mantenha as provas internas separadas da entrega.
+
+## Verificar a entrega
+
+Registre em `delivery` na raiz da ficha o modo e os formatos combinados antes de montar. Use `method` igual a `local`. Para páginas em PNG e capítulo em CBZ, use o seguinte campo no lugar da escolha anterior.
+
+```json
+{"delivery":{"mode":"localized","method":"local","formats":["png","cbz"]}}
+```
+
+- `original` exige apenas `html` para a arte intacta com tradução abaixo. Informe os textos em ordem. Dispense máscaras.
+- `localized` exige um ou mais de `png`, `cbz`, `pdf`, `epub`. Em `both`, inclua também `html`. Ative `pdf` ou `epub` na raiz da ficha exatamente quando esse formato estiver na lista.
+- Para só texto, não monte páginas. Para SVG editável ou outro formato fora da lista, confira a exportação separadamente conforme os [critérios visuais](imagens.md#conferir-a-entrega). Não declare que o comando verificou um formato que ele não cobre.
+
+```powershell
+node manga.mjs build livro.json prova-01
+node delivery.mjs prepare livro.json prova-01 revisao-01.json
+```
+
+O comando `build` sem `delivery` permite gerar provas antigas, mas não gera o registro `delivery.json` exigido para aprovação. Preserve a pasta inteira. O comando `prepare` cria uma ficha de revisão pendente em arquivo novo e confere os hashes dos insumos e arquivos registrados.
+
+Reabra cada entrega em escala real e de leitura. Confira todas as páginas em ordem, inclusive dentro dos volumes. Verifique traduções, efeitos, glifos, resíduos, sobreposições, molduras e áreas protegidas. Corrija danos e omissões. Para cada alerta resolvido, explique em `alerts[i].resolution` o que conferiu, inclusive quando preservou uma inscrição. Registre em `evidence` as páginas, o que comparou e o resultado. Cada justificativa e a evidência precisam de pelo menos 12 caracteres. Marque `finalReview` e `visualReview` como `true` somente após realizar a revisão final obrigatória e a inspeção visual. Mantenha também o registro editorial da obra.
+
+```powershell
+node delivery.mjs verify livro.json prova-01 revisao-01.json
+```
+
+Se falhar, mantenha a entrega pendente. O comando confere consistência e versões, sem atestar o julgamento humano. Após emenda, repita a revisão aplicável, monte em nova pasta, refaça as verificações e use uma nova ficha. Entregue todos os arquivos combinados.
 
 Inspecione em tamanho de leitura e escala real. Confira acentos, palavras isoladas, pontuação, sobreposições, menores tamanhos, consistência entre páginas, contornos e desenho fora das máscaras. O SVG depende das fontes instaladas no leitor. O PNG fixa a aparência. Registre separadamente efeitos preservados e localização completa.
 

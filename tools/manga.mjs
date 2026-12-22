@@ -220,7 +220,7 @@ async function compose(page,book,base) {
   const p=raw.data, used=[], masks=[], report=[], captions=[], layers=[];
   const before=new Uint32Array(p.buffer,p.byteOffset,W*H).slice();
   const allowed=new Uint8Array(W*H);
-  const guard=book.smart || page.protect ? frames(p,W,H,page.protect,rect) : new Uint8Array(W*H);
+  const guard=book.delivery || book.smart || page.protect ? frames(p,W,H,page.protect,rect) : new Uint8Array(W*H);
   const checks=[];
   const scan=async stage=>{
     if(!book.read) return;
@@ -331,6 +331,13 @@ async function compose(page,book,base) {
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'"><image width="'+W+
     '" height="'+H+'" href="data:image/png;base64,'+clean+'"/>'+layers.join('\n')+'</svg>';
   const original='data:image/'+(bytes[0]===255?'jpeg':'png')+';base64,'+bytes.toString('base64');
+  const png=canvas.toBuffer('image/png');
+  if(book.delivery) {
+    const saved=await loadImage(png);
+    check(saved.width===W && saved.height===H,'PNG');
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(saved,0,0);
+  }
   const rendered=ctx.getImageData(0,0,W,H).data;
   const after=new Uint32Array(rendered.buffer,rendered.byteOffset,W*H);
   let changed=0;
@@ -354,7 +361,7 @@ async function compose(page,book,base) {
     brush.putImageData(preview,0,0);
     mask=map.toBuffer('image/png');
   }
-  return {W,H,png:canvas.toBuffer('image/png'),mask,svg,changed,report,original,captions:captions.join('')};
+  return {W,H,png,mask,svg,changed,report,original,captions:captions.join('')};
 }
 
 async function main([mode,file,out,models,direction]) {
@@ -372,7 +379,9 @@ async function main([mode,file,out,models,direction]) {
     writeFileSync(out,JSON.stringify(candidates,null,2),{flag:'wx'});
     return;
   }
-  const book=JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''));
+  const sheet=readFileSync(file);
+  const book=JSON.parse(sheet.toString('utf8').replace(/^\uFEFF/,''));
+  const receipt=book.delivery===undefined?null:(await import('./delivery.mjs')).begin(file,sheet,book);
   book.profile??='manga';
   check(Object.hasOwn(profiles,book.profile) && Array.isArray(book.pages) && book.pages.length,'Ficha inválida');
   const title=esc(book.title);
@@ -384,7 +393,10 @@ async function main([mode,file,out,models,direction]) {
   let proof=start,original=start;
   const audit=[];
   mkdirSync(out);
-  function save(name,data){ writeFileSync(join(out,name),data,{flag:'wx'}); }
+  function save(name,data){
+    writeFileSync(join(out,name),data,{flag:'wx'});
+    receipt?.record(name,data);
+  }
   configure(book,dirname(resolve(file)),GlobalFonts,save);
   const ocr=await reader(book,dirname(resolve(file))), pages=[];
   book.read=ocr.read;
@@ -411,6 +423,7 @@ async function main([mode,file,out,models,direction]) {
   save('original.html',original);
   save('compare.html',proof);
   save('localized.cbz',await zip.generateAsync({type:'nodebuffer'}));
+  receipt?.finish(save);
 }
 
 main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=1;});

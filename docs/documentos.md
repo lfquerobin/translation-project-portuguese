@@ -1,6 +1,6 @@
 # Ler documentos como fonte de tradução
 
-Para uma tradução avulsa, leia a fonte sem cadastrar a obra. Em projeto, confira a edição e as regras da obra antes de usar a extração. O comando lê um arquivo local e imprime JSON. Não muda a fonte, o cadastro nem as aprovações.
+[Combine a entrega](fluxo.md#combinar-a-entrega) antes de traduzir. Se faltar o formato, pergunte e aguarde. Para uma tradução avulsa, leia a fonte sem cadastrar a obra. Em projeto, confira a edição e as regras da obra antes de usar a extração. O comando lê um arquivo local e imprime JSON. Não muda a fonte, o cadastro nem as aprovações.
 
 ```powershell
 traducao documento "Capítulo 1.docx"

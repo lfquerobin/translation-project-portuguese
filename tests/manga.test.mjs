@@ -63,6 +63,106 @@ function fixture(t) {
   return {cwd,book,page,region,run};
 }
 
+function delivery(t, mode='localized', formats=['png','cbz']) {
+  const f=fixture(t);
+  f.book.delivery={mode,method:'local',formats};
+  const file=name=>join(f.cwd,'proof',name);
+  const review=join(f.cwd,'review.json');
+  const step=(action,ok=true)=>{
+    const p=spawnSync(process.execPath,[join(script,'..','delivery.mjs'),action,
+      'book.json','proof','review.json'],{cwd:f.cwd});
+    assert.equal(p.status===0,ok,p.stderr.toString());
+    return ok && JSON.parse(p.stdout);
+  };
+  const prepare=()=>{
+    f.run('proof');
+    assert.equal(step('prepare').status,'pending');
+    return JSON.parse(readFileSync(review));
+  };
+  const record=data=>writeFileSync(review,JSON.stringify(data));
+  return {...f,file,step,prepare,record};
+}
+
+test('vincula revisão visual e final à prova, à ficha, às fontes e às edições',t=>{
+  const {book,step,prepare,record,file,cwd}=delivery(t,'both',['html','png','cbz','pdf','epub']);
+  Object.assign(book,{pdf:true,epub:true});
+  const sheet=prepare();
+  step('prepare',false);
+  step('verify',false);
+  sheet.finalReview=true;
+  sheet.evidence='Conferi o balão da página um em duas escalas.';
+  record(sheet);
+  step('verify',false);
+  sheet.visualReview=true;
+  record(sheet);
+  assert.deepEqual(step('verify').artifacts,
+    ['original.html','0001.png','localized.cbz','localized.pdf','localized.epub']);
+  for(const name of ['0001.png','localized.cbz','localized.pdf','localized.epub','original.html',
+      'layout.json','compare.html','delivery.json','memory.json']) {
+    const original=readFileSync(file(name));
+    rmSync(file(name));
+    step('verify',false);
+    writeFileSync(file(name),name.endsWith('.png')?readFileSync(join(cwd,'page.png')):'{}');
+    step('verify',false);
+    writeFileSync(file(name),original);
+  }
+  const source=join(cwd,'page.png');
+  const original=readFileSync(source);
+  writeFileSync(source,createCanvas(100,100).toBuffer('image/png'));
+  step('verify',false);
+  writeFileSync(source,original);
+  step('verify');
+  book.pages[0].regions[0].text='?';
+  writeFileSync(join(cwd,'book.json'),JSON.stringify(book));
+  step('verify',false);
+});
+
+test('preserva a arte com tradução somente abaixo',t=>{
+  const {step,record,prepare,region}=delivery(t,'original',['html']);
+  delete region.box;
+  delete region.masks;
+  const sheet=prepare();
+  record({...sheet,finalReview:true,visualReview:true,evidence:'Conferi o balão da página um em duas escalas.'});
+  assert.deepEqual(step('verify').artifacts,['original.html']);
+});
+
+test('mantém alertas de limpeza abertos até a justificativa individual',t=>{
+  const {step,record,prepare,region,page}=delivery(t);
+  page.protect=[[10,10,2,2]];
+  region.masks.push(page.protect[0]);
+  const sheet=prepare();
+  Object.assign(sheet,{finalReview:true,visualReview:true,evidence:'Conferi o balão da página um em duas escalas.'});
+  assert.equal(sheet.alerts.length,1);
+  assert.equal(sheet.alerts[0].residual,4);
+  record(sheet);
+  step('verify',false);
+  const alerts=sheet.alerts;
+  record({...sheet,alerts:[]});
+  step('verify',false);
+  alerts[0].resolution='Quatro pixels pretos da moldura protegida em 10,10.';
+  record(sheet);
+  step('verify');
+});
+
+test('bloqueia planos conflitantes, provas sem ficha, pixels protegidos e sobreposições',t=>{
+  const {run,book,step,page,region}=delivery(t);
+  const valid=book.delivery;
+  for (const [i,patch] of [{method:'generate'},{formats:[]},{formats:['pdf']},{formats:['html']},
+     {mode:'both'},{mode:'original'},{mode:'auto'},{formats:['png','png']}].entries()) {
+    book.delivery={...valid,...patch};
+    run('invalid'+i,false);
+  }
+  delete book.delivery;
+  run('proof');
+  step('prepare',false);
+  book.delivery=valid;
+  page.protect=[[85,100,20,40]];
+  run('protected',false);
+  delete page.protect;
+  page.regions.push({...region});
+  run('overlap',false);
+});
+
 test('detecta tinta e preserva o exterior do balão',async t=>{
   const {cwd,page,book,run}=fixture(t);
   run('found',true,true);

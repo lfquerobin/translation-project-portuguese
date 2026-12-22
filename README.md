@@ -14,6 +14,10 @@ Guia para traduzir literatura de qualquer idioma para o português. O padrão é
 
 ## Mangás, ilustrações e páginas digitalizadas
 
+Antes de traduzir, siga o formato indicado no pedido ou já combinado para a obra. Se a entrega estiver indefinida, pergunte e aguarde. Por exemplo, “Quer as páginas traduzidas nos balões, o original com tradução abaixo, ambos ou só o texto? Em qual formato?” Pergunte só o que faltar.
+
+Na versão **1.3.0**, pedir novas imagens traduzidas significa diagramar uma cópia local da página. Preserve a arte e substitua apenas as letras nas áreas autorizadas. Não use geração de imagens sem pedido explícito desse método. Se faltar uma ferramenta, explique o limite e aguarde a decisão. Para validar arquivos, revisão final e inspeção visual, consulte os [controles da entrega](docs/manga.md).
+
 Escolha [um ou ambos os modos de tradução](docs/imagens.md). No **modo original**, a página permanece intacta e a tradução aparece abaixo dela em HTML. No **modo localizado**, o texto entra nos balões e as [onomatopeias podem ser redesenhadas na arte](docs/manga.md#onomatopeias-na-arte). Compare as versões lado a lado antes da entrega.
 
 1. **Prepare a página.** Confira a ordem dos quadros, quem fala e os balões sugeridos. O OCR japonês local é opcional. Confirme a leitura na imagem, sobretudo em letras estilizadas.
@@ -142,6 +146,10 @@ This guide covers literary translation from any language into Portuguese. Brazil
 - **Work in progress** — Open the existing folder or follow the [two-scene demo](docs/demonstracao.md). To resume, identify the edition, the last unit reviewed and the next task.
 
 ## Manga, illustrations and scanned pages
+
+Before translating, use the requested format or the existing agreement for the work. If the result is unclear, ask and wait. For example, “Would you like lettered pages, the original with a translation below, both, or just the text? Which file format?” Only ask for missing details.
+
+In version **1.3.0**, new translated images mean locally lettered copies. Preserve the artwork and replace only the lettering within authorized regions. Do not use generative imaging unless explicitly requested. If a tool is unavailable, explain the limitation and wait for a decision. See the [delivery checks](docs/manga.md) for file verification, final review and visual inspection.
 
 Choose [one or both translation modes](docs/imagens.md). **Original mode** keeps the page intact and displays the translation below it in HTML. **Localized mode** puts translated text inside balloons and lets you [redraw sound effects in the artwork](docs/manga.md#onomatopeias-na-arte). Compare the versions side by side before delivery.
 

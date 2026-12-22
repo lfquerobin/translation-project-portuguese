@@ -6,11 +6,14 @@ Depois da décima passagem, preserve a redação e faça uma revisão final sepa
 
 Não abra, consulte, prepare o contexto nem delegue qualquer unidade posterior até confirmar a revisão final da versão atual. Preservar a décima passagem ainda não libera o avanço. Confira também ao retomar, em lotes e em trechos avulsos. Envie aos agentes apenas a unidade liberada. Se houver exposição antecipada, pare e reserve a revisão da cópia intacta a uma sessão sem esse contexto.
 
+Antes de traduzir, confirme a entrega pelo pedido atual, pela preferência desta obra ou pelo combinado na conversa. Se faltar uma escolha, pergunte e aguarde. Recupere o acordo nas próximas unidades e ao delegar. Novas imagens traduzidas exigem diagramação local sobre cópias, sem geração de imagens ou redesenho salvo pedido explícito desse método. Se não puder produzir ou conferir o formato, informe e aguarde. Confira todos os arquivos e a integridade visual antes de aprovar.
+
 ## Convenções locais
 
 | Item | Decisão da obra |
 | --- | --- |
 | Escopo e edição | A definir em conjunto com as fontes. |
+| Entrega | A definir. Registre modo, formatos, método e alcance por edição, lote ou unidade. |
 | Organização e numeração | A definir conforme a versão e suas unidades. |
 | Cabeçalhos e nomes de arquivo | A definir com base nos dados da fonte. |
 | Falas, pensamentos e citações | A definir conforme as marcações da fonte e o formato de entrega. |
