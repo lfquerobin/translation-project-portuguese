@@ -1,5 +1,7 @@
 # Tradução literária para o português
 
+Consulte a [configuração inicial](docs/configuracao.md) para preparar, importar ou retomar preferências editoriais. Use o comando `traducao configurar --help` ou o configurador local. Em projetos manuais, registre as escolhas em `CONFIG.md`.
+
 [Diagramação de mangá](docs/visual-pipeline.md) com análise por página, revisão por região, camadas editáveis e comparação entre versões.
 
 Português · [English](#literary-translation-into-portuguese)

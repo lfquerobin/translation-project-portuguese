@@ -1,5 +1,7 @@
 # Orientações da obra
 
+Consulte a [configuração inicial](https://github.com/lfquerobin/translation-project-portuguese/blob/melhoria/manga-alinhamento-visual/docs/configuracao.md) para preparar, importar ou retomar preferências editoriais. Use o comando `traducao configurar --help` ou o configurador local. Em projetos manuais, registre as escolhas em `CONFIG.md`.
+
 Abra e leia o [guia editorial do Projeto de Tradução](https://github.com/lfquerobin/translation-project-portuguese/blob/main/AGENTS.md) antes de iniciar uma tradução ou revisão. Consulte também as fontes e os registros deste repositório.
 
 Depois da décima passagem, preserve a redação e faça uma revisão final separada, mesmo sem emendas. Releia a tradução, reabra e coteje cada fonte integralmente na ordem original e apoio, releia o resultado e confira o formato. Registre a versão e as evidências antes de encerrar.

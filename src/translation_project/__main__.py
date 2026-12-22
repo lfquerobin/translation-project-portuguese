@@ -281,6 +281,11 @@ def executar_memoria(args, dados, raiz):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="traducao", description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
+    comandos.add_parser("configurar", help="prévia e preferências da obra")
+    entrada = sys.argv[1:] if argv is None else argv
+    if entrada and entrada[0] == "configurar":
+        from .configure import main as configurar
+        return configurar(entrada[1:])
     contexto = comandos.add_parser("contexto", help="preparação independente e conferência editorial")
     acoes = contexto.add_subparsers(dest="acao", required=True)
     for nome in ("preparar", "buscar", "retomar", "conferir"):

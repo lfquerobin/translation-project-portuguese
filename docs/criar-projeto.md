@@ -1,5 +1,7 @@
 # Criar um projeto de tradução
 
+Consulte a [configuração inicial](configuracao.md) para preparar, importar ou retomar preferências editoriais. Use o comando `traducao configurar --help` ou o configurador local. Em projetos manuais, registre as escolhas em `CONFIG.md`.
+
 Use um repositório próprio para cada obra ou versão em trabalho. O [guia editorial](../AGENTS.md) orienta a tradução e a revisão. Esta página descreve a estrutura inicial e o que registrar em cada arquivo.
 
 ## 1. Preparar o repositório

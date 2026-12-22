@@ -1,0 +1,238 @@
+# Configurar uma obra de tradução
+
+**Para um trecho avulso, pule o cadastro.** Para uma obra contínua, aproveite o que já foi decidido, pergunte só o que muda o trabalho e apresente um resumo antes de gravar. Os 16 passos abaixo servem para consulta. Uma conversa curta pode resolver vários de uma vez.
+
+## 1. Identificar o que já existe
+
+Confirme obra, edição, fonte disponível e tarefa. Localize as instruções da obra, o registro oficial e eventuais adaptações locais. Separe o que vale para toda a edição das exceções do pedido atual. Um arquivo ZIP pode conter páginas de mangá, ilustrações soltas ou documentos. Confira o conteúdo autorizado antes de escolher o perfil.
+
+Para uma retradução independente, use apenas convenções neutras e contexto anterior autorizado. Adie a leitura de traduções anteriores da unidade, respostas editoriais, históricos com revelações e painéis gerais até congelar a nova versão. Se os registros misturarem essas informações, peça um recorte seguro.
+
+## 2. Escolher onde registrar as decisões
+
+| Situação | Caminho |
+| --- | --- |
+| Pedido isolado na conversa | Guarde o combinado na sessão e entregue no formato pedido. |
+| Projeto manual | Use a seção de configuração da obra ou [CONFIG.md](#14-salvar-importar-e-retomar). |
+| Cadastro v2 | Preserve `projeto.json` como registro canônico e siga o [contrato de registro](registro-e-verificador.md). |
+| Obra com adaptador próprio ou registro antigo | Consulte a convenção local. Confira qualquer migração em separado, preservando o histórico. |
+
+O [configurador](../tools/configurar.py) usa Python 3.10 ou posterior. Execute os comandos na raiz do guia, com os arquivos da ferramenta juntos. Prefira uma pasta por obra e edição. Para criar também os documentos de projeto, siga o [roteiro de criação](criar-projeto.md) antes de configurar as preferências.
+
+Uma pasta vazia ou nova permite criar o registro v2 mínimo. Deixe o pedido JSON fora dela. Em v2, a ferramenta também gera uma vista em `CONFIG.md` e atualiza `convencoes.entrega` quando o alcance é o projeto. Use `--manual` somente em uma obra sem esse registro.
+
+## 3. Resolver a precedência
+
+Para a entrega, aplique o pedido atual, a preferência confirmada da obra e o acordo anterior da conversa, nessa ordem. Antes de gravar uma mudança duradoura, confira se o pedido vale para o projeto todo. Uma exceção como “hoje só o texto” preserva a preferência pelas páginas localizadas nas demais entregas.
+
+Em um pedido JSON, separe `answers` (escolhas explícitas) de `facts` (indícios extraídos do material). Confira a origem de cada decisão em `origins`. Uma sugestão do perfil ou uma inferência sobre a escrita da página não equivale à escolha do leitor. Uma mudança de idioma de destino em obra existente exige conferir se haverá outra versão.
+
+Na ferramenta, uma resposta explícita prevalece sobre uma escolha anterior compatível com a edição. Preferências confirmadas têm prioridade sobre indícios e importações. Indícios atuais prevalecem sobre valores importados. Os padrões do perfil completam as lacunas. Verifique as etiquetas `confirmed`, `inferred` e `default` antes de confirmar o conjunto.
+
+Após a confirmação geral, `origins` passa a exibir `confirmed`. Para distinguir a origem dos valores nesta execução, consulte `provenance`. Ela separa `explicit`, `saved`, `inferred`, `imported` e `default`.
+
+## 4. Conferir a compatibilidade
+
+Trabalhe numa cópia se o cadastro vier de outra pasta. Reabra a fonte pela nova raiz, confirme a edição e conserve os campos que a equipe usa. Preserve avaliações antigas com o alcance que tinham. Não use configuração para atualizar comprovações de revisão. Quando houver divergência entre o cadastro e uma vista gerada, confira a origem antes de sincronizar.
+
+## 5. Decidir se é preciso perguntar
+
+- “Traduza esta frase para português” já define uma entrega direta.
+- “Localize este mangá em CBZ” define o modo e o arquivo. Confirme apenas dúvidas relevantes, como o tratamento dos efeitos sobre a arte.
+- “Traduza este PDF” pode significar texto corrido ou cópia diagramada. Pergunte quais páginas e qual saída a pessoa quer se isso estiver em aberto.
+- Uma fonte intermediária permite trabalhar a partir dela. Registre o cotejo com o original como pendente. Com apenas a tradução existente, limite a tarefa à revisão desse texto.
+
+## 6. Conduzir a conversa
+
+Pergunte primeiro o que bloqueia a entrega. Aproveite respostas que resolvam várias escolhas. Mostre consequências concretas antes de decisões difíceis.
+
+> **Pessoa** — Quero ler este mangá no celular em português.
+>
+> **Assistente** — Você prefere as páginas com os balões em português, a arte original com a tradução abaixo, as duas versões ou só o texto?
+>
+> **Pessoa** — Balões e efeitos em português, sem legendas, num CBZ.
+>
+> **Assistente** — Vou manter a leitura da direita para a esquerda que aparece nesta edição e preparar um CBZ com texto na arte. Se algum efeito cruzar um rosto e a remoção danificar o desenho, deixo esse ponto pendente para revisão. Isso vale para a obra toda ou só para o capítulo atual?
+
+Se uma resposta encerrar uma ramificação, pule as perguntas dependentes. Quem pede apenas texto dispensa escolhas de fonte, máscara e camadas. Se um formato for inviável, explique a limitação e aguarde a escolha de uma alternativa.
+
+## 7. Escolher o nível de detalhe
+
+Use `mode` para ajustar a conversa. Em `quick`, resolva os pontos essenciais. Em `guided`, percorra as escolhas pertinentes ao material. Em `advanced`, revise também as opções técnicas e editoriais. Uma descrição livre pode acompanhar qualquer modo. Leia o pedido e passe as escolhas claras em `answers`, sem depender de interpretação automática da prosa. Para reaproveitar preferências, importe apenas as chaves pertinentes.
+
+O assistente conduz a entrevista. A ferramenta lê JSON e devolve perguntas estruturadas. Use `prompt` para formular a pergunta, `options` para apresentar alternativas e `required` para distinguir bloqueios de preferências opcionais. Para `formats`, aceite mais de uma opção compatível. Ao mudar uma resposta, gere outra prévia.
+
+## 8. Escolher o perfil literário
+
+Use o perfil mais próximo e ajuste as particularidades da obra. Os códigos abaixo distinguem doze situações frequentes. O perfil editorial e o perfil de composição da página têm funções diferentes.
+
+| Perfil | Decisão que merece atenção |
+| --- | --- |
+| `novel` | Ritmo do narrador, capítulos e continuidade de longo alcance. |
+| `light_novel` | Vozes, leituras de nomes e posição das ilustrações. |
+| `web_novel` | Versão da publicação, episódios, extras e notas do autor. |
+| `story` | Limites do conto, elipses e desfecho. |
+| `poetry` | Versos, estrofes, imagens, som e prioridades quando a rima conflita com o sentido. |
+| `play` | Falas, rubricas, entradas, pausas e leitura em voz alta. |
+| `essay` | Argumento, precisão dos termos, citações e notas. |
+| `illustrated` | Vínculo entre texto, legenda e ilustração. |
+| `manga` | Sentido de leitura, balões, furigana e efeitos. |
+| `comic` | Ordem dos quadros, caixa das letras e voz dos personagens. |
+| `webtoon` | Rolagem, distância entre cenas e legibilidade no celular. |
+| `document` | Estrutura, páginas, tabelas e formato de entrega. |
+
+Para prosa em geral, imagens, diálogos ou legendas, considere também `prose`, `image`, `dialogue` e `subtitles`. Registre combinações próprias em `custom` quando necessário.
+
+## 9. Definir língua, voz e cultura
+
+Identifique original e intermediária separadamente. O guia usa português brasileiro como padrão e respeita outras variedades combinadas. Não deduza a origem pela língua da conversa. Confira o registro, os diálogos e as formas de tratamento em uma fala real da unidade. Decida quando manter honoríficos, adaptar nomes ou acrescentar notas. Evite explicar no início uma relação revelada depois. Registre exceções com o personagem, o interlocutor e a evidência da cena.
+
+## 10. Preparar imagens e mangás
+
+Para páginas ilustradas, combine `localized` (páginas localizadas), `original` (arte original com tradução adjacente), `both` (ambas) ou `text` (só texto). Verifique se cada formato comporta o modo escolhido. Um CBZ só de páginas localizadas não entrega a segunda apresentação de `both`.
+
+Confirme o sentido de leitura, o tratamento dos efeitos, a restauração, o tamanho de leitura, as fontes e a necessidade de camadas. Preserve o original. Para entrega sem legendas, confira `inArt` na ficha e procure inscrições residuais, inclusive sobre cabelo, bordas, mãos e retículas. Não autorize geração ou redesenho por inferência.
+
+A composição local exige Node.js 18 ou posterior, os módulos de diagramação juntos, `@napi-rs/canvas` e `jszip`. OCR e recursos de fontes têm dependências próprias. Siga o [fluxo visual](visual-pipeline.md) e a [revisão de mangá](manga.md) para instalação, máscaras, provas, fontes licenciadas e verificação da entrega.
+
+Em `sfx` (efeitos) ou `scenario` (inscrições), escolha `replace` para substituir, `inline` para traduzir ao lado, `preserve` para manter ou `selective` para decidir por região. A substituição exige restauração do fundo e conflita com `restoration: none`. Para `fonts: supplied`, informe `font_family` e confira no arquivo da fonte se os caracteres de destino estão disponíveis.
+
+## 11. Preparar livros e documentos
+
+Para EPUB, preserve a ordem de leitura, as notas, os links, as imagens e a relação entre capítulos. Para DOCX ou PDF, confirme se a pessoa quer uma cópia no mesmo formato ou texto reformatado. Confira tabelas, cabeçalhos, cortes e páginas digitalizadas. Em legendas, diferencie transcrição de arquivo temporizado. Valide leitores, conversores e a capacidade de abrir o resultado antes de prometer um formato. A configuração sozinha não executa essas operações.
+
+Exemplo para um documento com layout preservado. Combine a diagramação na cópia e trate uma eventual falta de recursos de exportação antes de confirmar.
+
+```json
+{"work":"Caderno","edition":"E1","mode":"quick","profile":"document","answers":{"source_language":"es","target_language":"pt-BR","delivery":"document","formats":["docx"],"layout":"source"}}
+```
+
+## 12. Definir o fluxo de trabalho
+
+Combine limites das unidades, nomes de arquivos, versões, glossário, responsáveis, aprovações e relatórios. Use agentes apenas quando autorizados e limite cada um à unidade atual. Preserve a versão da décima passagem. Faça a revisão final separada, confira o texto salvo e registre o que foi efetivamente verificado antes de abrir a unidade seguinte. Esses controles continuam valendo no modo rápido.
+
+## 13. Resumir e confirmar
+
+Salve o exemplo em UTF-8 como `pedido.json`. Ele descreve uma obra fictícia. Troque a edição e os idiomas pelos dados reais. Para uma obra nova, informe `work` e `edition`. Use uma pasta separada dos arquivos do guia.
+
+```json
+{
+  "work": "A ponte",
+  "edition": "E1",
+  "mode": "guided",
+  "profile": "manga",
+  "scope": "project",
+  "description": "Leitura em celular, sem legendas externas.",
+  "facts": {"source_language": "ja"},
+  "answers": {
+    "target_language": "pt-BR",
+    "delivery": "localized",
+    "formats": ["png", "cbz"],
+    "reading_order": "rtl",
+    "sfx": "replace",
+    "restoration": "conservative"
+  }
+}
+```
+
+```sh
+python tools/configurar.py --project ../Ponte --request pedido.json
+```
+
+Leia `summary`, confira `settings` e `origins` e trate `conflicts`, `warnings` e `pending`. Use os itens de `questions` para formular a próxima pergunta. Se a confirmação de um campo estiver em aberto, confira-o antes de incluí-lo em `confirm`. Uma lista como `["source_language"]` confirma somente os campos indicados.
+
+Uma síntese útil seria “A ponte, E1. Do japonês ao português brasileiro. Páginas localizadas em PNG e CBZ, leitura da direita para a esquerda. Efeitos substituídos onde a arte permitir. Revisão individual das áreas de risco. Essas escolhas valem para o projeto inteiro?” Se a pessoa já confirmou todo o conjunto, aproveite a resposta. Após a confirmação, acrescente `"confirm": true` no nível principal de `pedido.json`. Confira novamente a prévia antes de gravar.
+
+```sh
+python tools/configurar.py --project ../Ponte --request pedido.json --apply
+```
+
+Para uma ficha de mangá existente, acrescente `--sheet ficha.json --output ficha-configurada.json` à execução pertinente. Use um destino novo. Confira a entrega projetada e os caminhos de origem antes de compor. Para `original`, inclua HTML. Para `both`, combine HTML com um formato localizado. Para `localized`, escolha entre PNG, CBZ, EPUB e PDF conforme o compositor disponível.
+
+Depois de configurar o projeto, uma projeção independente pode usar as preferências já confirmadas. A ficha de saída deve ficar na mesma pasta da entrada para preservar caminhos relativos. PDF e EPUB exigem as opções correspondentes na ficha. Confira `delivery`, `lang`, `preferences`, `inArt` e `layers` quando aplicáveis.
+
+```sh
+python tools/configurar.py --project ../Ponte --sheet ficha.json --output prova-nova.json --apply
+```
+
+## 14. Salvar, importar e retomar
+
+Para retomar uma conversa incompleta, grave um rascunho com um pedido ainda sem confirmação geral. Mantenha `.config-draft.json` privado. Ao voltar, confira a obra e a edição e complemente o pedido com as novas respostas.
+
+```sh
+python tools/configurar.py --project ../Ponte --request pedido.json --save-draft
+python tools/configurar.py --project ../Ponte --resume
+python tools/configurar.py --project ../Ponte --resume --request respostas.json
+```
+
+Um arquivo `respostas.json` pode reunir decisões de estilo e importar apenas a convenção de nomes de outra obra. Revise a compatibilidade da escolha com a edição atual.
+
+```json
+{
+  "answers": {"register": "source", "honorifics": "contextual"},
+  "import": {"settings": {"names": "established", "notes": "none"}, "keys": ["names"]}
+}
+```
+
+Registre uma exceção temporária com o identificador correspondente em `unit` e o alcance em `scope`. Por exemplo, para uma prova do capítulo 3 em PNG, use o trecho abaixo como pedido em um projeto de mangá já configurado. Confira o efeito na prévia antes de confirmar. Preserve o CBZ como escolha geral.
+
+```json
+{"scope":"chapter","unit":"C03","answers":{"delivery":"localized","formats":["png"]}}
+```
+
+Os alcances `volume`, `chapter`, `page` e `task` exigem um projeto já configurado e o identificador `unit`. Consulte `overrides` para a exceção correspondente. Para reutilizá-la, forneça novamente o mesmo par de alcance e identificador. Não misture `--save-draft` com `--apply`. Se a base mudar, reavalie as respostas antes de substituí-las.
+
+**CONFIG.md manual.** Sem Python, mantenha uma ficha legível com os campos abaixo. Atualize somente a parte acordada e guarde o histórico das decisões.
+
+```md
+# Configuração da obra
+- Obra e edição — A ponte, E1
+- Alcance — projeto, salvo exceções registradas
+- Fonte e destino — original japonês, português brasileiro
+- Entrega — PNG e CBZ localizados, leitura da direita para a esquerda
+- Texto — preservar a voz e avaliar honoríficos por contexto
+- Arte — substituir efeitos, conferir máscaras, preservar áreas duvidosas
+- Exceção — C03, prova em PNG
+- Pendente — confirmar a fonte de letreiramento
+- Histórico — registrar data, decisão, motivo e unidades afetadas
+```
+
+Para a ferramenta administrar `CONFIG.md`, use `--manual` nas chamadas de prévia e aplicação em uma pasta manual. Comece sem um `CONFIG.md` independente nesse destino. O arquivo gerenciado contém resumo e JSON entre `<!-- translation-setup -->` e `<!-- /translation-setup -->`. Guarde comentários próprios fora do bloco. Um arquivo preexistente sem esses marcadores precisa ser conciliado separadamente.
+
+## 15. Avaliar impactos e reverter
+
+No v2, consulte `convencoes.configuracao.history`. Escolha a revisão de destino e confira o impacto antes de aplicar. No exemplo, substitua `1` por uma revisão existente.
+
+```sh
+python tools/configurar.py --project ../Ponte --rollback 1
+python tools/configurar.py --project ../Ponte --rollback 1 --apply
+```
+
+A reversão recupera escolhas de configuração. Recupere as versões dos arquivos de trabalho separadamente quando necessário. Se mudar um nome, localize ocorrências e confira vozes e glossário. Se mudar a fonte, reinspecione acentos e quebras. Se mudar o modo de entrega, refaça as saídas afetadas. Uma preferência por Git orienta a equipe. Os comandos de configuração não criam commits nem publicam arquivos.
+
+A prévia agrupa mudanças em `impact` e lista em `affected` as unidades cadastradas que podem exigir nova verificação. Confira também referências cruzadas, sobretudo em exceções de página. Verifique as categorias de edição, texto, diagramação, exportação e gestão que aparecerem. Se usar `base` no pedido, copie o valor da prévia conferida. Um conflito indica que é preciso verificar de novo o registro. A reversão aplicada gera uma nova revisão no histórico.
+
+## 16. Conferir a configuração e a entrega
+
+Teste num projeto de ensaio antes de alterar uma obra em andamento.
+
+| Ensaio | Resultado a conferir |
+| --- | --- |
+| Simular uma alteração | O cadastro oficial permanece intacto. |
+| Pedir as duas versões em CBZ apenas | Resolva a falta de uma apresentação da arte original antes da aplicação. |
+| Salvar e retomar um rascunho | As escolhas anteriores continuam identificáveis e as novas respostas constam do resumo. |
+| Importar apenas `names` | O campo `notes` da outra obra fica de fora. |
+| Aplicar exceção a C03 | O padrão dos demais capítulos permanece intacto. |
+| Pré-visualizar a reversão | A revisão indicada existe e os arquivos da tradução permanecem iguais. |
+
+Reabra o cadastro salvo. Confira as vistas aplicáveis e a revisão da unidade. Para imagens, compare original, fundo limpo e resultado no tamanho de leitura e com ampliação. Verifique ordem, resíduos, invasão de bordas, alterações fora da máscara, legibilidade e abertura do arquivo final. Para livros, confira a estrutura e o conteúdo da cópia exportada. Relate só os testes feitos e mantenha as pendências explícitas.
+
+## Verificações na retomada
+
+Para um cadastro legado de esquema 1 com `obra` e `versao`, use `--manual` apenas se a obra aceitar um registro auxiliar. O `CONFIG.md` guarda as preferências sem converter o cadastro. Continue usando o adaptador para a obra e suas aprovações. O campo `base` da prévia pode acompanhar o pedido confirmado para rejeitar uma gravação sobre uma revisão diferente. Não reutilize a mesma base após salvar.
+
+O modo avançado aceita também `author`, `audience`, `script`, `relay`, `titles`, `thoughts`, `paragraphs`, `headers`, `illustrations`, `uncertain_art`, `repository` e `questions`. Não importe autoria, fontes ou destino de repositório. Escolher Git ou agentes não concede permissão para publicar nem para antecipar a próxima unidade.
+
+A projeção da ficha em um arquivo novo na mesma pasta aplica idioma, entrega local, saída em camadas quando solicitada e composição na arte para efeitos integrados. Confira as demais instruções de `preferences` ao preparar cada região. A ferramenta não escolhe a fonte licenciada, não substitui as máscaras nem aprova a restauração. Quando a preferência for substituir, examine individualmente cada efeito que permaneceu ao lado do original.
+
+Ao aplicar um perfil mais natural, confira o lugar da cena, a modalidade da fala e o momento de cada ação. Uma interjeição não autoriza acrescentar uma pergunta. Não especifique idade ou intenção ausente na fonte. Separe uma cobrança presente de uma ameaça sobre a próxima vez. Revise as retomadas de uma piada em conjunto.

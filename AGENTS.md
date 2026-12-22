@@ -14,6 +14,10 @@ Para um trecho avulso, aplique as passagens pertinentes ao texto fornecido e ent
 
 Para um documento isolado, combine páginas e formato. Sem acesso ao arquivo, só trabalhe sobre um trecho se essa entrega tiver sido combinada e indique o que falta conferir no documento. Para retomar uma obra importada ou movida, confira a edição e reabra a fonte pelos caminhos da nova pasta antes de reutilizar a revisão. Sem a fonte, preserve o histórico e deixe o novo cotejo em aberto. Veja a [demonstração manual](docs/demonstracao.md).
 
+## Configurar a obra
+
+Para um novo projeto, siga a [configuração inicial](docs/configuracao.md) antes da primeira unidade. Recupere primeiro as preferências existentes. Ofereça o modo rápido, o personalizado, a importação seletiva ou uma descrição livre. Pergunte somente o que faltar. Mostre resumo, origens e consequências antes de salvar. Trate uma exceção pontual como local. Na retomada e na delegação, aplique as escolhas vigentes da unidade sem expor material futuro. Reavalie os itens afetados antes de liberar a entrega. Preserve as dez passagens, a revisão final e a integridade da arte em qualquer perfil.
+
 ## Criar um projeto
 
 1. Use um repositório próprio para cada obra ou versão. Siga o [passo a passo de criação](docs/criar-projeto.md) e escolha entre copiar os [modelos](modelos/projeto/) e inicializar um cadastro estruturado.
