@@ -39,7 +39,7 @@ Consulte [perfis e dependências de diagramação](docs/manga.md) e [configuraç
 
 ## Skill multilíngue na Agensi
 
-Este guia tem como foco a tradução literária **para o português**. A skill [Literary Translation](https://agensi.io/skills/literary-translation), disponível gratuitamente na Agensi, amplia o mesmo método de tradução, revisão e retradução para **qualquer par de idiomas** que seu agente de IA domine.
+Este guia tem como foco a tradução literária **para o português**. A skill [Literary Translation](https://agensi.io/skills/literary-translation), disponível na Agensi por assinatura de US$ 20 por mês, amplia o mesmo método de tradução, revisão e retradução para **qualquer par de idiomas** que seu agente de IA domine.
 
 Você pode, por exemplo, pedir ao agente que traduza um conto do japonês para o francês e discutir as escolhas de tradução em português.
 
@@ -196,7 +196,7 @@ See [lettering profiles and dependencies](docs/manga.md) and [chapter setup](doc
 
 ## Multilingual skill on Agensi
 
-This guide focuses on translating literature **into Portuguese**. [Literary Translation](https://agensi.io/skills/literary-translation), available for free on Agensi, extends the translation, review and retranslation method to **any language pair** your AI agent handles well.
+This guide focuses on translating literature **into Portuguese**. [Literary Translation](https://agensi.io/skills/literary-translation), available on Agensi for US$20 per month, extends the translation, review and retranslation method to **any language pair** your AI agent handles well.
 
 For example, you can ask the agent to translate a Japanese story into French and discuss the choices in Portuguese.
 
