@@ -96,7 +96,7 @@ Defina `role:"effect"`, `effect.area`, os pontos e limites de `effect.ink` e as 
  "outline":3,"outer":{"width":2,"color":"#000000"}}
 ```
 
-`effects.mjs` ajusta as proporções em `contain`. Use `stretch` para deformação intencional. `curve` usa pixels, `perspective` vai de −0,8 a 0,8 e `weights` exige um peso por grafema. Para traços manuais, use `path` absoluto sem deformação automática. Proteja detalhes com `effect.protect`. Confira a seleção em `NNNN.effects.png`. Vermelho marca remoção, azul indica a inscrição e violeta mostra sobreposição.
+`effects.mjs` ajusta as proporções em `contain`. Para reproduzir o alongamento original, use `fit:"stretch"` por parte e confira `lettering` na prova. A máscara delimita a remoção. Quando a fonte perder a forma, use `path` para ajustar a silhueta de cada letra. Mantenha as partes em ordem textual mesmo quando ocuparem áreas separadas. Aplique o [teste de leitura](manga.md#teste-de-leitura-das-onomatopeias) antes da aprovação. `curve` usa pixels, `perspective` vai de −0,8 a 0,8 e `weights` exige um peso por grafema. Para traços manuais, use `path` absoluto sem deformação automática. Proteja detalhes com `effect.protect`. Confira a seleção em `NNNN.effects.png`. Vermelho marca remoção, azul indica a inscrição e violeta mostra sobreposição.
 
 ## 8. Montar e conferir camadas
 
@@ -134,6 +134,8 @@ node delivery.mjs prepare book.json proof-01 review-01.json
 Abra `comparison/index.html` e confira contagens, resumos SHA-256 e alertas em `comparison/summary.json`. Magenta indica diferenças entre provas, laranja indica mudanças externas e vermelho marca alterações em áreas protegidas. A ficha opcional fornece `box`, `masks`, `effect.area` e `page.protect`. Confira a correspondência por ordem ou `page.id`. Sem ficha, a comparação não verifica áreas externas ou protegidas. Examine também cada prova contra o original, inclusive dentro das máscaras.
 
 O comando `prepare` exige `delivery`. Em `original` peça somente `html`. Em `localized` escolha entre `png`, `cbz`, `pdf` e `epub`. Em `both` acrescente `html` aos formatos localizados. Para PDF ou EPUB, ative respectivamente `pdf:true` ou `epub:true` na raiz. O PDF requer também `pdf-lib`. Os arquivos de camadas são provas auxiliares e precisam de conferência própria.
+
+Em `localized` e `both`, faça a [revisão tipográfica](manga.md#revisão-tipográfica-após-a-diagramação) de cada região recomposta. O total `styleChecks` é independente da contagem de alertas. Em `styleReview`, compare a fonte ou o traço vetorial com o original e os quadros vizinhos. Registre a voz, a intensidade ou a ação em `context` e explique em `assessment` como o estilo visível transmite essa intenção. Use observações distintas de pelo menos 12 caracteres cada. Se a escolha destoar, mantenha `approved: false`, corrija a composição e gere nova prova e ficha. A verificação exige `approved: true` em todas as entradas. O modo `original` preserva a arte e dispensa essa lista.
 
 Reabra cada formato solicitado, em sequência, na escala de leitura e em tamanho nativo. A pessoa responsável deve comparar texto e imagem, registrar evidência específica em `evidence` e justificar cada `alerts[i].resolution` com pelo menos 12 caracteres por campo. Só depois de concluir as revisões marque `finalReview` e `visualReview` como verdadeiros. Corrija falhas na origem e gere nova prova e revisão antes de verificar.
 

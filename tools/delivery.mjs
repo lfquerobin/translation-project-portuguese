@@ -72,13 +72,23 @@ function pending(file,out) {
   check(isDeepStrictEqual(json(read('delivery.json')),expected), 'Prova, insumos ou revisão alterados');
   const layout = json(read('layout.json'));
   check(layout.length === book.pages.length, 'Prova incompleta');
-  const alerts = [];
+  const alerts = [], styleReview = [];
   for (const [i,page] of layout.entries()) {
     const regions = book.pages[i].regions;
     check(page.outsideRegions === 0 && page.report.length === regions.length, 'Prova incompleta');
     if (book.delivery.mode === 'original') continue;
     check(page.changedPixels > 0 || regions.every(r => r.keep || r.unchanged), 'Página sem localização');
     for (const item of page.report) {
+      if (!item.keep && !item.unchanged) {
+        const region = regions[item.index-1];
+        const {family,weight,italic,size,angle,lettering} = item;
+        styleReview.push({
+          page:page.id, region:item.index, role:item.role, speaker:region.speaker ?? null,
+          source:region.source ?? null, text:region.text,
+          style:lettering ? {parts:lettering} : {family,weight,italic,size,angle},
+          context:'', assessment:'', approved:false
+        });
+      }
       if (item.keep || item.optimization?.review || item.audit?.review || item.audit?.clean?.japanese) {
         alerts.push({page:page.id,region:item.index,keep:!!item.keep,
           ...(item.mode==='inline'?{inline:true,reason:item.reason}:{}),
@@ -89,7 +99,8 @@ function pending(file,out) {
     }
   }
   return {build:hash(read('delivery.json')),mode:book.delivery.mode,artifacts,
-          finalReview:false,visualReview:false,evidence:'',alerts};
+          finalReview:false,visualReview:false,evidence:'',alerts,
+          ...(styleReview.length ? {styleReview} : {})};
 }
 
 function main([action,file,out,path,...extra]) {
@@ -98,7 +109,7 @@ function main([action,file,out,path,...extra]) {
   const review = pending(file,out);
   if (action === 'prepare') {
     writeFileSync(path,JSON.stringify(review,null,2),{flag:'wx'});
-    console.log(JSON.stringify({status:'pending',alerts:review.alerts.length}));
+    console.log(JSON.stringify({status:'pending',alerts:review.alerts.length,styleChecks:review.styleReview?.length ?? 0}));
     return;
   }
   if(json(readFileSync(file)).mangaProof) {
@@ -115,6 +126,15 @@ function main([action,file,out,path,...extra]) {
         'Registre as duas revisões e a evidência');
   review.finalReview = review.visualReview = true;
   review.evidence = actual.evidence;
+  for (const [i,item] of (review.styleReview ?? []).entries()) {
+    const entry = actual.styleReview?.[i];
+    check(entry?.approved === true && detailed(entry.context) && detailed(entry.assessment) &&
+          entry.context.trim() !== entry.assessment.trim(),
+          `Revise a tipografia no contexto da cena (${item.page} / ${item.region})`);
+    item.approved = true;
+    item.context = entry.context;
+    item.assessment = entry.assessment;
+  }
   for (const [i,item] of review.alerts.entries()) {
     const note = actual.alerts?.[i]?.resolution;
     check(detailed(note), 'Justifique cada alerta visual');

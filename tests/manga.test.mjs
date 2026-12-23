@@ -63,6 +63,8 @@ function fixture(t) {
   return {cwd,book,page,region,run};
 }
 
+const styleNotes={context:'Resposta surpresa da personagem.',assessment:'O peso da fonte destaca a surpresa sem transformar a fala em grito.',approved:true};
+
 function delivery(t, mode='localized', formats=['png','cbz']) {
   const f=fixture(t);
   f.book.delivery={mode,method:'local',formats};
@@ -76,8 +78,11 @@ function delivery(t, mode='localized', formats=['png','cbz']) {
   };
   const prepare=()=>{
     f.run('proof');
-    assert.equal(step('prepare').status,'pending');
-    return JSON.parse(readFileSync(review));
+    const pending=step('prepare');
+    const sheet=JSON.parse(readFileSync(review));
+    assert.equal(pending.status,'pending');
+    assert.equal(pending.styleChecks,sheet.styleReview?.length ?? 0);
+    return sheet;
   };
   const record=data=>writeFileSync(review,JSON.stringify(data));
   return {...f,file,step,prepare,record};
@@ -94,6 +99,14 @@ test('vincula revisão visual e final à prova, à ficha, às fontes e às ediç
   record(sheet);
   step('verify',false);
   sheet.visualReview=true;
+  assert.equal(sheet.styleReview.length,1);
+  const [entry]=sheet.styleReview;
+  assert.equal(entry.role,'dialogue');
+  assert.ok(entry.style.family && entry.style.size>0);
+  assert.equal(entry.approved,false);
+  record(sheet);
+  step('verify',false);
+  Object.assign(entry,styleNotes);
   record(sheet);
   assert.deepEqual(step('verify').artifacts,
     ['original.html','0001.png','localized.cbz','localized.pdf','localized.epub']);
@@ -122,6 +135,7 @@ test('preserva a arte com tradução somente abaixo',t=>{
   delete region.box;
   delete region.masks;
   const sheet=prepare();
+  assert.equal(sheet.styleReview,undefined);
   record({...sheet,finalReview:true,visualReview:true,evidence:'Conferi o balão da página um em duas escalas.'});
   assert.deepEqual(step('verify').artifacts,['original.html']);
 });
@@ -133,6 +147,7 @@ test('mantém alertas de limpeza abertos até a justificativa individual',t=>{
   const sheet=prepare();
   Object.assign(sheet,{finalReview:true,visualReview:true,evidence:'Conferi o balão da página um em duas escalas.'});
   assert.equal(sheet.alerts.length,1);
+  Object.assign(sheet.styleReview[0],styleNotes);
   assert.equal(sheet.alerts[0].residual,4);
   record(sheet);
   step('verify',false);
@@ -278,8 +293,34 @@ test("Exige revisão de uma retícula incompatível mesmo sem OCR",t=>{
   const sheet=prepare();
   assert.equal(sheet.alerts.length,1);
   assert.equal(sheet.alerts[0].toneReview,true);
+  assert.equal(sheet.styleReview[0].style.parts[0].fit,'path');
+  Object.assign(sheet.styleReview[0],{approved:true,context:'Movimento breve e seco.',assessment:'Os dois traços angulosos acentuam o golpe.'});
   sheet.finalReview=sheet.visualReview=true;
   sheet.evidence='Retícula examinada com ampliação.';
   record(sheet);
   step('verify',false);
+});
+
+test('Exige contexto e análise da tipografia de cada região na prova',t=>{
+  const {region,book,page,prepare,step,record}=delivery(t);
+  Object.assign(region,{role:'thought',speaker:'A'});
+  book.pages.push({...page,regions:[{...region,role:'shout'}]});
+  page.regions.push({keep:true,text:'A'},{source:'!?',text:'!?',unchanged:true});
+  const sheet=prepare();
+  assert.deepEqual(sheet.styleReview.map(x=>[x.page,x.region,x.role,x.speaker]),
+    [['0001',1,'thought','A'],['0002',1,'shout','A']]);
+  Object.assign(sheet,{finalReview:true,visualReview:true,evidence:styleNotes.assessment});
+  for(const a of sheet.alerts) a.resolution=styleNotes.assessment;
+  Object.assign(sheet.styleReview[0],styleNotes);
+  const entry=sheet.styleReview[1];
+  for(const change of [{approved:false},{context:''},{assessment:'OK'},
+    {assessment:styleNotes.context},{style:{family:'Other'}}]){
+    record({...sheet,styleReview:[sheet.styleReview[0],{...entry,...styleNotes,...change}]});
+    step('verify',false);
+  }
+  record({...sheet,styleReview:sheet.styleReview.slice(0,1)});
+  step('verify',false);
+  Object.assign(entry,{approved:true,context:'Grito para alertar os demais.',assessment:'O traço pesado diferencia o alerta do pensamento anterior.'});
+  record(sheet);
+  step('verify');
 });

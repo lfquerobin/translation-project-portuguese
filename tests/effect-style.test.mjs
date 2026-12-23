@@ -51,3 +51,38 @@ test('Recusa estilos inválidos e efeitos cortados pela rotação',()=>{
     {frame:[50,0,180,70],angle:45}]) assert.throws(()=>render(style));
   assert.throws(()=>render({}, {inverse:'yes'}));
 });
+
+test('Mantém a ordem, as alturas distintas e a pontuação vetorial em um efeito dividido ao redor da arte protegida',()=>{
+  const parts=[
+    {text:'CR',font,frame:[10,22,72,182],fit:'stretch',outline:3},
+    {text:'AC',font,frame:[190,22,72,102],fit:'stretch',outline:3},
+    {text:'!',path:'M 243 135 L 266 140 L 227 181 Z M 221 185 L 231 189 L 218 203 Z',outline:2}
+  ];
+  const data=new Uint8ClampedArray(width*height*4);
+  for(let i=3;i<data.length;i+=4) data[i]=255;
+  data.fill(255,4*(width*10+10),4*(width*10+11));
+  const region={role:'effect',text:'CRAC!',effect:{area:[0,0,width,height],parts,
+    ink:[{inverse:true,seeds:[[10,10]],limit:1,grow:0}],protect:[[90,0,90,height]]}};
+  function compose(){
+    const mask=()=>new Uint8Array(width*height),owner=mask();
+    const result=prepareEffect(region,{}, {width,height,data},data.slice(),mask(),owner,1,b=>b,null,mask());
+    return {...result,owner};
+  }
+  const {report,owner}=compose();
+  assert.deepEqual(report.lettering.map(p=>p.text),['CR','AC','!']);
+  const [left,right,mark]=report.lettering;
+  assert.ok(left.scale[1]>right.scale[1] && left.scale[1]>left.scale[0]);
+  assert.equal(mark.fit,'path');
+  const rows=[new Set(),new Set(),new Set()];
+  for(let k=0;k<owner.length;k++) if(owner[k]&2){
+    const x=k%width,y=Math.floor(k/width);
+    assert.ok(x<90 || x>=180);
+    rows[x<90?0:y<130?1:2].add(y);
+  }
+  assert.ok(rows[0].size>rows[1].size && rows[1].size>60 && rows[2].size>40);
+  region.effect.parts=[parts[1],parts[0],parts[2]];
+  assert.throws(compose);
+  region.effect.parts=parts;
+  parts[1].frame=[150,22,72,102];
+  assert.throws(compose);
+});

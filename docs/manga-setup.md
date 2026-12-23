@@ -45,7 +45,7 @@ python -m src.translation_project manga --sheet book.json --layout out/layout.js
 node tools/delivery.mjs prepare book.json out review.json
 ```
 
-Preencha `review.json` após revisar a edição completa. Só então verifique a entrega.
+Revise a edição completa antes de preencher `review.json`. Para `localized` e `both`, confira em `styleChecks` quantas regiões exigem [revisão tipográfica](manga.md#revisão-tipográfica-após-a-diagramação), mesmo sem alertas. Para cada entrada de `styleReview`, descreva a intenção da cena em `context` e o resultado visual em `assessment`. Use observações distintas de pelo menos 12 caracteres cada. Marque `approved: true` somente se o estilo funcionar na página pronta. Só então verifique a entrega.
 
 ```sh
 node tools/delivery.mjs verify book.json out review.json
