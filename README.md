@@ -37,14 +37,6 @@ Escolha [um ou ambos os modos de tradução](docs/imagens.md). No **modo origina
 
 Consulte [perfis e dependências de diagramação](docs/manga.md) e [configuração por capítulo](docs/capitulo-manga.md). O compositor usa Node.js 18 ou superior e pacotes próprios. O download opcional de fontes e modelos requer rede. Depois, a montagem funciona localmente.
 
-## Skill multilíngue na Agensi
-
-Este guia tem como foco a tradução literária **para o português**. A skill [Literary Translation](https://agensi.io/skills/literary-translation), disponível na Agensi por assinatura de US$ 20 por mês, amplia o mesmo método de tradução, revisão e retradução para **qualquer par de idiomas** que seu agente de IA domine.
-
-Você pode, por exemplo, pedir ao agente que traduza um conto do japonês para o francês e discutir as escolhas de tradução em português.
-
-O guia e as ferramentas locais funcionam sem a skill.
-
 ## Referências
 
 - [Guia editorial](AGENTS.md)
@@ -193,14 +185,6 @@ Choose [one or both translation modes](docs/imagens.md). **Original mode** keeps
 3. **Review the artwork.** Inspect panel borders, balloon tails, screentones and any text left in repaired areas. Export localized pages as PNGs, editable SVGs or a CBZ. PDF and fixed-layout EPUB are also available.
 
 See [lettering profiles and dependencies](docs/manga.md) and [chapter setup](docs/capitulo-manga.md). The lettering tool uses Node.js 18 or later and separate packages. The optional font and model download needs network access. You can then build locally.
-
-## Multilingual skill on Agensi
-
-This guide focuses on translating literature **into Portuguese**. [Literary Translation](https://agensi.io/skills/literary-translation), available on Agensi for US$20 per month, extends the translation, review and retranslation method to **any language pair** your AI agent handles well.
-
-For example, you can ask the agent to translate a Japanese story into French and discuss the choices in Portuguese.
-
-You can use the guide and its local tools independently of the skill.
 
 ## References
 
