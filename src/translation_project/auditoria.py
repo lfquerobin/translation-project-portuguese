@@ -6,6 +6,7 @@ import re
 import unicodedata
 from zipfile import ZipFile
 
+from . import integrity
 from .documentos import PLAIN, PACK, read, members, scan
 from .integridade_md import comparar
 from .markdown import analisar_links
@@ -101,7 +102,7 @@ def markup(info, name, text):
     info["links"].extend([name, *entry] for entry in parser.assets)
 
 
-def audit(path, copy=None):
+def audit(path, copy=None, policy=None):
     source, original, text = inspect(path)
     errors = []
     result = dict(source=source, errors=errors)
@@ -127,5 +128,23 @@ def audit(path, copy=None):
                 errors.append("Confira segmentos, tempos e controles de direção")
         if set(target["unicode"]) - set(source["unicode"]):
             errors.append("Novos caracteres Unicode suspeitos")
-    result["ok"] = not errors
+    result["integrity"] = []
+    if copy:
+        a, b = ([r["source"] for r in p["segments"]] for p in (original, translated))
+        kind = path.suffix.lower()
+        aligned = len(a) == len(b) and kind != ".pdf"
+        result["aligned"] = aligned
+        result["integrity"] = integrity.inspect_pairs(
+            a if aligned else ["\n".join(a)], b if aligned else ["\n".join(b)],
+            kind, integrity.load_policy(policy))
+        if not aligned:
+            result["integrity"] = [x for x in result["integrity"]
+                                   if x["code"] in ("number","unit","currency","date_time","placeholder","invisible")]
+            if policy:
+                result["integrity"].append(dict(segment=1, code="unaligned_policy", error=False))
+        errors.extend(f'{x["code"]} #{x["segment"]}' for x in result["integrity"] if x["error"])
+    elif policy:
+        raise ValueError("A política exige comparação")
+    result["review"] = any(not x["error"] for x in result["integrity"])
+    result["ok"] = not errors and not result["review"]
     return result

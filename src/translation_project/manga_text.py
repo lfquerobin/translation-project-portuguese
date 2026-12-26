@@ -1,5 +1,6 @@
 """Manga groups 1–4. Select reviewed wording and prepare native lettering fields."""
 
+import unicodedata
 import math
 import re
 
@@ -95,7 +96,7 @@ def _font(family):
 
 
 def _text(value):
-    _require(isinstance(value, str) and value.strip() and not re.search(r'[\x00-\x1f]', value), "text")
+    _require(isinstance(value, str) and any(not c.isspace() and unicodedata.category(c) != "Cf" for c in value) and not re.search(r'[\x00-\x1f]', value), "text")
     return value
 
 

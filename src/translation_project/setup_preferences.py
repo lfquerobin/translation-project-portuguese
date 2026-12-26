@@ -179,7 +179,9 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
     if kind != "poetry":
         active.discard("verse")
     if kind in ("essay", "document", "subtitles"):
-        active -= {"dialogue", "honorifics"}
+        active.discard("dialogue")
+    if kind in ("essay", "document"):
+        active.discard("honorifics")
     if values.get("fonts") not in ("supplied", "licensed"):
         active.discard("font_family")
     if values.get("naming") != "custom":

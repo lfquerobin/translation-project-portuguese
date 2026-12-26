@@ -41,6 +41,8 @@ Para obras em EPUB com entrega em Markdown, siga o [guia de preparação do volu
 
 ## Preparar a tradução
 
+Para toda tradução e revisão, aplique [integridade e qualidade literária](docs/continuidade.md) ao longo das passagens, inclusive em trechos avulsos.
+
 - Identifique a edição e a unidade pelos dados disponíveis. Leia integralmente o original ou, na ausência dele, a fonte de trabalho. Consulte o contexto anterior, o glossário e as vozes pertinentes à cena, ao interlocutor e ao que cada um sabe.
 - Com original e apoio separados, preserve a primeira leitura das passagens difíceis e uma primeira redação pelo original antes de abrir o apoio. Depois confira edição, título, limites e texto integral do apoio. Se viu as fontes juntas, declare a exposição no registro de revisão quando houver. Consulte a [ordem de leitura e confronto](docs/fluxo.md#leitura-independente).
 - Em [retradução independente](docs/fluxo.md#leitura-independente), limite essas consultas aos registros anteriores já disponíveis naquele ponto. Preserve a nova redação antes de abrir a tradução e as fichas da unidade em curso.

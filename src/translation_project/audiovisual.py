@@ -255,6 +255,12 @@ def editorial(cues, source, glossary, add):
     def label(text):
         return re.findall(r"(?m)^[-– ]*(?:\[[^]\n]+\]|（[^）\n]+）)(?=\s*\S)", text)
 
+    def match(text, term):
+        token = clean(term)
+        if re.search(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", token):
+            return token in clean(text)
+        return bool(re.search(r"(?<!\w)"+re.escape(token)+r"(?!\w)", clean(text)))
+
     aliases = {}
     for term, forms in glossary.items():
         for form in forms:
@@ -269,15 +275,14 @@ def editorial(cues, source, glossary, add):
         if a.rstrip().endswith(("…", "...")) and not b.rstrip().endswith(("…", "...", "—")):
             add(i, "pause", i)
         for term, forms in glossary.items():
-            if clean(term) not in clean(a):
+            if not match(a, term):
                 continue
             def present(text):
-                return any(re.search(r"(?<!\w)"+re.escape(clean(f))+r"(?!\w)", clean(text))
-                           for f in forms)
+                return any(match(text,f) for f in forms)
             if not present(b):
                 add(i, "term", term)
             if (i > 1 and cues[i-2].end <= cue.start and present(cues[i-2].text)
-                    and not any(key in clean(source[i-2].text)
+                    and not any(match(source[i-2].text,key)
                                 for f in forms for key in aliases[clean(f)])):
                 add(i-1, "anticipation", term)
 

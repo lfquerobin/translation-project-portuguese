@@ -52,7 +52,7 @@ def require(valid, message):
 
 
 def string(value, field):
-    require(isinstance(value, str) and value.strip() and "\0" not in value, field)
+    require(isinstance(value, str) and any(not c.isspace() and unicodedata.category(c) != "Cf" for c in value) and "\0" not in value, field)
     return value.strip()
 
 

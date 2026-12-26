@@ -97,12 +97,12 @@ def _documento(args):
 
     if args.codificacao or args.copia_utf8:
         from .auditoria import convert
-        if not (args.codificacao and args.copia_utf8) or args.comparar or args.auditar:
+        if not (args.codificacao and args.copia_utf8) or args.comparar or args.auditar or args.politica:
             raise ValueError("Combine --codificacao e --copia-utf8 sem outras opções de documento")
         dados = convert(args.arquivo, args.copia_utf8, args.codificacao)
-    elif args.comparar or args.auditar:
+    elif args.comparar or args.auditar or args.politica:
         from .auditoria import audit
-        dados = audit(args.arquivo, args.comparar)
+        dados = audit(args.arquivo, args.comparar, args.politica)
     else:
         dados = extrair(args.arquivo)
     print(json.dumps(dados, ensure_ascii=True, indent=2))
@@ -333,6 +333,7 @@ def main(argv=None):
     documento = comandos.add_parser("documento", help="lê os segmentos da fonte em JSON")
     documento.add_argument("arquivo", type=Path)
     documento.add_argument("--auditar", action="store_true", help="lista recursos e sinais de revisão")
+    documento.add_argument("--politica", type=Path, help="termos e vozes da cena em JSON")
     documento.add_argument("--comparar", type=Path, help="confere uma cópia traduzida")
     documento.add_argument("--codificacao", help="codificação confirmada pelo leitor")
     documento.add_argument("--copia-utf8", type=Path, help="novo arquivo de texto UTF-8")

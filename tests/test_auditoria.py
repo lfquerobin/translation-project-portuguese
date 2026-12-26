@@ -22,6 +22,43 @@ class Audit(unittest.TestCase):
         if status != 2:
             return json.loads(p.stdout)
 
+    def test_integrity(self):
+        for ext, src, dst, code in [
+                ("txt", "Hi", "\u200b", "invisible"),
+                ("md", "Hi  \nBye", "Oi \nTchau", "hard_break"),
+                ("txt", "−2.5 mg", "25 kg", "number"),
+                ("txt", "-€12", "€12", "number"),
+                ("txt", "−€ 12", "€ 12", "number"),
+                ("txt", "%d %s", "%s %d", "placeholder"),
+                ("txt", "{name} {name}", "{name}", "placeholder"),
+                ("txt", "A: Hi\nB: No", "B: Oi\nA: Não", "speaker"),
+                ("txt", "Hi\nBye", "Oi\nOi", "duplicate"),
+                ("txt", "2026-05-12", "2026-12-05", "date_time")]:
+            with self.subTest(code=code):
+                a, b = (self.root / (name+"."+ext) for name in "ab")
+                a.write_text(src, "utf8")
+                b.write_text(dst, "utf8")
+                result = self.call(a, "--comparar", b, status=1)
+                self.assertIn(code, [v["code"] for v in result["integrity"]])
+
+    def test_policy(self):
+        a, b, policy = (self.root / n for n in ("a.txt", "b.txt", "policy.json"))
+        policy.write_text(json.dumps({
+            "terms": {"月": {"forms": ["Lua"], "avoid": ["mês"], "context": "sky"}},
+            "speakers": {"Mia": {"forms": ["Mia"], "avoid": ["vós"], "voice": "casual"}}
+        }), "utf8")
+        a.write_text("Mia: Hi\n月が…", "utf8")
+        b.write_text("Mia: vós, Lua\nmês", "utf8")
+        args = (a, "--comparar", b, "--politica", policy)
+        result = self.call(*args, status=1)
+        self.assertTrue(result["review"])
+        self.assertEqual({v["code"] for v in result["integrity"]},
+                         {"register", "term", "sense", "anticipation", "pause"})
+        b.write_text("Mia: Oi\nLua…", "utf8")
+        self.assertTrue(self.call(*args)["ok"])
+        policy.write_text('{"terms":{"x":{}}}', "utf8")
+        self.call(*args, status=2)
+
     def test_markdown(self):
         a, b = self.root / "a.md", self.root / "b.md"
         a.write_text("![Lua](img.png)", "utf8")

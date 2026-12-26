@@ -72,3 +72,15 @@ Voltariam no mês das folhas.[^1]
 Um algarismo como `¹` e uma lista numerada deixam o leitor sem link. Uma nota do autor em seção própria pode permanecer independente. Respeite as convenções da obra para diálogos, títulos e separadores.
 
 Em projetos estruturados, `traducao verificar --projeto CAMINHO` aponta a linha de possíveis sobrescritos soltos, chamadas sem definição e definições vazias, repetidas ou sem chamada. Confira expoentes legítimos em contexto. Na prévia, abra cada chamada e compare o destino com a fonte. O verificador não detecta uma nota omitida junto com a chamada nem duas explicações trocadas.
+
+## Conferir termos e vozes
+
+Use `traducao documento origem.txt --comparar destino.txt --politica cena.json`. O arquivo UTF-8 é opcional e vale para a cena em análise.
+
+```json
+{"terms":{"月":{"forms":["Lua"],"avoid":["mês"],"context":"céu noturno","match":"auto"}},"speakers":{"Ana":{"forms":["Ana"],"avoid":["vós"],"voice":"informal"}}}
+```
+
+Use a grafia exata do locutor na chave e pelo menos uma forma aceita por entrada. A busca automática aceita trechos em escritas japonesa, chinesa e coreana e procura palavras inteiras nas demais. Para mudar, use `literal` ou `word`.
+
+Leia os segmentos numerados em `integrity`. Texto invisível, variáveis alteradas e controles de direção diferentes geram erros. Confira avisos de quantidades, datas, moedas, rótulos, ênfase, repetições, pausas, cortes e pistas antecipadas no segmento anterior. Erros e pedidos de revisão retornam 1. Uma data localizada ou um rótulo traduzido pode justificar a diferença. Quando `aligned` for falso, inclusive em PDF, a análise de conteúdo é agregada. Confira a [continuidade](continuidade.md) mesmo sem alertas.
