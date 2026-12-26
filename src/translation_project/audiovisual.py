@@ -25,6 +25,9 @@ class Cue:
     text: str
     controls: tuple
     position: str
+    style: dict | None = None
+    canvas: tuple = (384, 288)
+    placed: bool = False
 
 
 def millis(value, kind):
@@ -43,7 +46,9 @@ def millis(value, kind):
 def ass_events(data):
     section = ""
     fields = []
-    alignments = {}
+    styles = {}
+    canvas = tuple(int(m[1]) if (m := re.search(r"(?mi)^PlayRes"+axis+r":\s*(\d+)",data)) else default
+                   for axis,default in (("X",384),("Y",288)))
     for n, line in enumerate(data.splitlines(), 1):
         if line.startswith("["):
             section = line.strip().lower()
@@ -56,7 +61,11 @@ def ass_events(data):
             fields = [f.strip().lower() for f in body.split(",")]
         elif key == "Style" and section == "[v4+ styles]":
             style = dict(zip(fields, body.strip().split(",")))
-            alignments[style.get("name")] = style.get("alignment", "2")
+            if (not style.get("name") or len(body.split(",")) != len(fields)
+                    or style.get("alignment", "2") not in list("123456789")
+                    or not 0 < float(style.get("fontsize",36)) < 10000):
+                raise ValueError(f"Estilo inválido na linha {n}")
+            styles[style["name"]] = style
         elif key == "Dialogue" and section == "[events]":
             parts = body.lstrip().split(",", max(0, len(fields) - 1))
             row = dict(zip(fields, parts))
@@ -67,12 +76,25 @@ def ass_events(data):
             start = millis(row.pop("start"), ".ass")
             end = millis(row.pop("end"), ".ass")
             tags = OVERRIDE.findall(raw)
+            if ((styles and row["style"] not in styles)
+                    or not re.fullmatch(r"-?\d+", row.get("layer","0").strip())
+                    or re.search(r"[{}]", OVERRIDE.sub("", raw))
+                    or any(t.count("(") != t.count(")") for t in tags if "\\" in t)
+                    or re.search(r"\\an(?![1-9](?!\d))", "".join(tags))):
+                raise ValueError(f"Campos ASS inválidos na linha {n}")
+            style = styles.get(row["style"], {})
+            for key, args in re.findall(r"\\(pos|move)\(([^)]*)\)", "".join(tags)):
+                parts = args.split(",")
+                if (len(parts) not in ((2,) if key == "pos" else (4,6))
+                        or any(not re.fullmatch(r"-?\d+(?:\.\d+)?", x.strip()) for x in parts)):
+                    raise ValueError(f"Coordenadas inválidas na linha {n}")
             if any(re.search(r"\\p[1-9]", t) for t in tags):
                 raise ValueError(f"Confira separadamente o desenho ASS na linha {n}")
             alignment = re.findall(r"\\an([1-9])", "".join(tags))
-            pos = alignment[-1] if alignment else alignments.get(row["style"], "2")
+            pos = alignment[-1] if alignment else style.get("alignment", "2")
             text = re.sub(r"\\[Nn]", "\n", OVERRIDE.sub("", raw)).replace(r"\h", " ")
-            yield Cue(start, end, text, (row, tags), pos)
+            yield Cue(start, end, text, (row, tags), pos, style, canvas,
+                      bool(re.search(r"\\(?:pos|move)\(", "".join(tags))))
 
 
 def read(path):
@@ -98,6 +120,8 @@ def read(path):
             a, b, settings = match.groups()
             raw = "\n".join(lines)
             controls = (label, settings, MARKUP.findall(raw), OVERRIDE.findall(raw))
+            if not markup_ok(controls[2]) or (kind == ".vtt" and not vtt_settings(settings)):
+                raise ValueError(f"Marcação ou configuração inválida no evento {len(cues)+1}")
             text = html.unescape(MARKUP.sub("", OVERRIDE.sub("", raw)))
             yield_pos = re.search(r"\bline:(\S+)", settings)
             cues.append(Cue(millis(a, kind), millis(b, kind), text, controls,
@@ -109,13 +133,201 @@ def read(path):
     return cues
 
 
-def audit(cues, profile, source=None, **limits):
+def markup_ok(tags):
+    stack = []
+    for tag in tags:
+        found = re.match(r"<(/?)([a-z]+)", tag.lower())
+        if not found:
+            continue
+        if found[1]:
+            if not stack or stack.pop() != found[2]:
+                return False
+        else:
+            stack.append(found[2])
+    return all(name in ("v", "lang") for name in stack)
+
+
+def vtt_settings(settings):
+    seen = set()
+    for token in settings.split():
+        key, _, value = token.partition(":")
+        if not value or key in seen or key not in {"line","size","align","position","vertical","region"}:
+            return False
+        seen.add(key)
+        if key == "align" and value not in ("start","center","end","left","right"):
+            return False
+        if key == "vertical" and value not in ("rl","lr"):
+            return False
+        if key == "position" and not re.fullmatch(
+                r"\d+(?:\.\d+)?%(?:,(?:line-left|center|line-right|auto))?", value):
+            return False
+        if key == "size" and not value.endswith("%"):
+            return False
+        if key == "line" and not re.fullmatch(
+                r"(?:auto|-?\d+|\d+(?:\.\d+)?%)(?:,(?:start|center|end))?", value):
+            return False
+        if key in ("line", "position", "size") and value.split(",")[0].endswith("%"):
+            number = value.split(",")[0][:-1]
+            if not re.fullmatch(r"\d+(?:\.\d+)?", number) or float(number) > 100:
+                return False
+    return True
+
+
+def box(cue, time):
+    tags = "".join(cue.controls[1])
+    size = float(cue.style.get("fontsize", 36))
+    sizes = re.findall(r"\\fs(\d+(?:\.\d+)?)", tags)
+    if sizes:
+        size = float(sizes[-1])
+    lines = cue.text.splitlines() or [""]
+    width = max(map(len, lines)) * size * .58
+    height = len(lines) * size * 1.15
+    col, row = (int(cue.position)-1) % 3, (int(cue.position)-1) // 3
+    x, y = (20, cue.canvas[0]/2, cue.canvas[0]-20)[col], (cue.canvas[1]-20, cue.canvas[1]/2, 20)[row]
+    loc = re.search(r"\\(pos|move)\(([^)]*)\)", tags)
+    if loc:
+        coords = [float(t) for t in loc[2].split(",")]
+        x, y = coords[:2]
+        if loc[1] == "move":
+            start, end = coords[4:] or (0, cue.end-cue.start)
+            p = max(0, min(1, (time-cue.start-start)/max(1, end-start)))
+            x += (coords[2]-x)*p
+            y += (coords[3]-y)*p
+    x -= width*col/2
+    y -= height*(2-row)/2
+    return x, y, x+width, y+height
+
+
+def intersects(a, b):
+    return max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3])
+
+
+def simultaneous(cues, lengths, policy, add, render):
+    active, group = [], []
+
+    def finish():
+        if len(group) < 2:
+            return
+        start = cues[group[0]-1].start
+        duration = max(cues[i-1].end for i in group)-start
+        speed = sum(lengths[i-1] for i in group)*1000/duration
+        if speed > policy["cps"]:
+            add(group[0], "combined_cps", dict(cues=group, cps=round(speed, 2)))
+
+    for i,c in sorted(enumerate(cues, 1), key=lambda p: p[1].start):
+        if c.end <= c.start:
+            continue
+        active = [(j,d) for j,d in active if d.end > c.start]
+        if not active:
+            finish()
+            group = []
+        group.append(i)
+        for j,d in active:
+            placed = c.placed or d.placed
+            if placed or render:
+                end = min(d.end,c.end)
+                if render:
+                    hit = render(j, i, c.start, end)
+                else:
+                    times = [c.start+(end-c.start)*k/20 for k in range(21)]
+                    hit = any(intersects(box(c,t), box(d,t)) for t in times)
+                if hit:
+                    add(i, "collision", j)
+            if not placed and d.position == c.position:
+                add(i, "overlap", j)
+        active.append((i,c))
+    finish()
+
+
+def editorial(cues, source, glossary, add):
+    if not isinstance(glossary, dict) or any(
+            not term.strip() or not isinstance(forms, list) or not forms
+            or not all(isinstance(f, str) and f.strip() for f in forms)
+            for term, forms in glossary.items()):
+        raise ValueError("Glossário inválido")
+    if glossary and not source:
+        raise ValueError("O glossário exige a fonte")
+    if not source or len(cues) != len(source):
+        return
+    def clean(text):
+        return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+    def label(text):
+        return re.findall(r"(?m)^[-– ]*(?:\[[^]\n]+\]|（[^）\n]+）)(?=\s*\S)", text)
+
+    aliases = {}
+    for term, forms in glossary.items():
+        for form in forms:
+            aliases.setdefault(clean(form), set()).add(clean(term))
+
+    for i, (ref, cue) in enumerate(zip(source, cues), 1):
+        a, b = ref.text, cue.text
+        if len(label(a)) > len(label(b)):
+            add(i, "speaker", i)
+        if i > 1 and clean(b) == clean(cues[i-2].text) and clean(a) != clean(source[i-2].text):
+            add(i, "duplicate", i-1)
+        if a.rstrip().endswith(("…", "...")) and not b.rstrip().endswith(("…", "...", "—")):
+            add(i, "pause", i)
+        for term, forms in glossary.items():
+            if clean(term) not in clean(a):
+                continue
+            def present(text):
+                return any(re.search(r"(?<!\w)"+re.escape(clean(f))+r"(?!\w)", clean(text))
+                           for f in forms)
+            if not present(b):
+                add(i, "term", term)
+            if (i > 1 and cues[i-2].end <= cue.start and present(cues[i-2].text)
+                    and not any(key in clean(source[i-2].text)
+                                for f in forms for key in aliases[clean(f)])):
+                add(i-1, "anticipation", term)
+
+
+def renderer(path, executable):
+    import subprocess
+    import tempfile
+
+    if path.suffix.lower() != ".ass":
+        raise ValueError("Forneça um arquivo ASS")
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    events = [line for line in lines if line.startswith("Dialogue:")]
+    header = "\n".join(line for line in lines if not line.startswith("Dialogue:"))
+    exe = str(Path(executable).resolve())
+
+    def boxes(index, start, end):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder)/"cue.ass").write_text(header+"\n"+events[index-1]+"\n", encoding="utf8")
+            cmd = [exe, "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                   f"color=black:s=1280x720:r=25:d={(end-start)/1000}",
+                   "-vf", f"settb=1/1000,setpts=PTS+{start},ass=cue.ass,"
+                   "bbox=min_val=32,metadata=print:file=-", "-f", "null", "-"]
+            result = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=60)
+            if result.returncode:
+                raise ValueError(result.stderr.decode("utf8","replace")[-500:])
+            frames = {}
+            for part in result.stdout.decode().split("frame:")[1:]:
+                coords = dict(re.findall(r"bbox\.([xy][12])=(\d+)", part))
+                if len(coords) == 4:
+                    frames[int(part.split()[0])] = tuple(int(coords[k]) for k in ("x1","y1","x2","y2"))
+            if not frames:
+                raise ValueError("Nenhum pixel visível no ASS")
+            return frames
+
+    def collision(i, j, start, end):
+        try:
+            a, b = boxes(i,start,end), boxes(j,start,end)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("Tempo do FFmpeg esgotado") from exc
+        return any(intersects(a[t], b[t]) for t in a.keys() & b.keys())
+    return collision
+
+
+def audit(cues, profile, source=None, glossary=None, render=None, **limits):
     width, speed, low, high = PROFILES[profile]
     policy = dict(width=width, cps=speed, min_ms=low, max_ms=high, lines=2)
     policy.update({k: v for k, v in limits.items() if v is not None})
     if min(policy.values()) <= 0 or policy["min_ms"] > policy["max_ms"]:
         raise ValueError("Limites inválidos")
-    issues = []
+    issues, lengths = [], []
 
     def add(i, code, value, error=False):
         issues.append(dict(cue=i, start_ms=cues[i-1].start if i else None,
@@ -127,7 +339,8 @@ def audit(cues, profile, source=None, **limits):
         duration = cue.end - cue.start
         lines = unicodedata.normalize("NFC", cue.text).split("\n")
         sizes = [sum(unicodedata.category(c) != "Cf" for c in line) for line in lines]
-        if not cue.text.strip():
+        lengths.append(sum(sizes))
+        if not any(not c.isspace() and unicodedata.category(c) != "Cf" for c in cue.text):
             add(i, "empty", 0, True)
         if duration <= 0:
             add(i, "interval", duration, True)
@@ -150,15 +363,13 @@ def audit(cues, profile, source=None, **limits):
             if cue.controls != ref.controls or cue.position != ref.position:
                 add(i, "controls", i, True)
 
-    active = {}
-    for i, cue in sorted(enumerate(cues, 1), key=lambda pair: pair[1].start):
-        if cue.end <= cue.start:
-            continue
-        previous = active.get(cue.position)
-        if previous and cue.start < previous[0]:
-            add(i, "overlap", previous[1])
-        if not previous or previous[0] < cue.end:
-            active[cue.position] = (cue.end, i)
+            if cue.style != ref.style or cue.canvas != ref.canvas:
+                add(i, "style", i, True)
+            bidi = r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
+            if re.findall(bidi, cue.text) != re.findall(bidi, ref.text):
+                add(i, "direction", i, True)
+    editorial(cues, source, {} if glossary is None else glossary, add)
+    simultaneous(cues, lengths, policy, add, render)
     return dict(profile=profile, limits=policy, events=len(cues),
                 errors=sum(item["error"] for item in issues),
                 counts=Counter(item["code"] for item in issues), issues=issues)
@@ -173,9 +384,18 @@ def main(argv=None):
     for name in ("width", "lines", "cps", "min-ms", "max-ms"):
         option = {"width": "largura", "lines": "linhas"}.get(name, name)
         parser.add_argument("--" + option, dest=name.replace("-", "_"), type=int)
+    parser.add_argument("--glossario", dest="glossary", type=Path)
+    parser.add_argument("--ffmpeg", type=Path)
     args = vars(parser.parse_args(argv))
     try:
-        cues = read(args.pop("file"))
+        path = args.pop("file")
+        cues = read(path)
+        glossary = args.pop("glossary")
+        exe = args.pop("ffmpeg")
+        if glossary:
+            args["glossary"] = json.loads(glossary.read_text(encoding="utf-8-sig"))
+        if exe:
+            args["render"] = renderer(path, exe)
         source = args.pop("source")
         strict = args.pop("strict")
         result = audit(cues, source=read(source) if source else None, **args)

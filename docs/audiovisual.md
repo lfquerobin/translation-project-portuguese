@@ -18,6 +18,22 @@ São escolhas editoriais ajustáveis para duas linhas. A especificação da entr
 
 ## Traduzir e conferir
 
+### Continuidade e controle de qualidade
+
+Mantenha um arquivo JSON UTF-8 por série e versão, com um termo da fonte por chave e uma lista de grafias aceitas na tradução. Por exemplo, `{"騎士":["cavaleiro","cavaleira"],"王女":["princesa"]}`. Salve as escolhas confirmadas para reutilizar no próximo episódio. Registre exceções em cópia específica e limite o glossário ao contexto já liberado. O verificador nunca grava sobre o arquivo.
+
+```powershell
+traducao audiovisual episodio.ass --perfil anime --fonte fonte.ass --glossario serie.json --ffmpeg C:\ffmpeg\bin\ffmpeg.exe
+```
+
+- Confira `combined_cps` quando houver textos simultâneos. O cálculo soma os caracteres de todos os eventos ligados por sobreposição e divide pelo tempo da união, sem contar intervalos adjacentes. Uma cena longa pode esconder um pico curto. Se o narrador já lê a ficha, preserve na placa os dados que só aparecem na imagem. Mantenha a distinção entre sons e falas.
+- `collision` estima a interseção de caixas ASS posicionadas por `pos` e `move` em 21 instantes. Com o caminho de um executável FFmpeg confiável, confere todos os pares simultâneos em renderizações isoladas a 1280 × 720 e 25 quadros por segundo com libass. O teste usa pixels claros sobre preto e pode falhar em texto escuro ou transparente. A montagem pode reposicionar linhas automaticamente. Confira o vídeo, as fontes reais, as margens e o movimento. `overlap` sinaliza coincidência de alinhamento sem posição explícita.
+- Na comparação por índice, revise `speaker` (perda de rótulos entre colchetes ou parênteses japoneses), `duplicate` (duas fontes diferentes com destino idêntico em sequência) e `pause` (reticências finais removidas). Preserve a hesitação e leia apenas até o corte antes de consultar a resposta. Pistas verbais podem entrar no glossário, inclusive formas flexionadas.
+- `term` sinaliza ausência de uma forma prevista e `anticipation` avisa se ela já apareceu na legenda anterior sem o termo de origem. A busca usa trecho literal na fonte e palavras inteiras no destino, sem distinguir maiúsculas. Confira pronomes, flexões, ambiguidades e repetições legítimas manualmente. Com contagens divergentes, realinhe as faixas antes de avaliar esses avisos.
+- O verificador recusa texto apenas com espaços ou controles invisíveis, alterações de direção, mudanças em estilos usados ou na resolução, referências a estilos ausentes de uma tabela declarada e alguns erros de marcação, camada e configurações WebVTT. Revise alterações intencionais e compare novamente com uma base alinhada.
+
+### Revisão por cena
+
 1. Registre faixa, idioma e origem. Prefira o original. Se só houver áudio, transcreva e marque dúvidas fora da legenda. Confira placas nos quadros sem legendas. Em tradução independente, isole as versões traduzidas, inclusive na reprodução. Se usar tempos sem texto de outra faixa, registre a origem e confira cada intervalo. Congele a redação e o hash antes da comparação externa.
 2. Traduza por cena. Para condensar, corte redundâncias antes de mexer em negações, números, hesitações significativas ou piadas. Quebre por oração sem separar artigo e nome, verbo e complemento curto ou nome próprio. Ponha um falante por linha nas trocas. Em legenda acessível, identifique vozes fora de quadro e sons relevantes sem revelar identidades.
 3. Preserve identificadores, marcações, estilos e tempos. Documente fusões ou novos intervalos em mapa separado. Confira a cópia e a fonte na mesma segmentação. Reproduza cenas rápidas, cortes, sobreposições, começo e fim. Verifique fontes, margens e leitura no tamanho de exibição. Releia a versão salva e separe o alcance da revisão textual do alcance da reprodução.

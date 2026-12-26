@@ -52,7 +52,7 @@ class Subtitles(unittest.TestCase):
         head = "[Events]\nFormat: Layer, Start, End, Style, Text\n"
         line = "Dialogue: 0,0:00:00.00,0:00:01.00,Default,"
         text = head + line + r"{\an8}a,b\Nc" + "\n" + line + "x"
-        self.assertEqual(self.check_file(text, "ass", options=["--cps", "4"]), {})
+        self.assertEqual(self.check_file(text, "ass", options=["--cps", "4"]), {"combined_cps": 1})
         self.assertEqual(self.check_file(text.replace("an8", "an2"), "ass", source=text,
                                          status=1), {"controls": 1, "overlap": 1})
         self.check_file(head + line + r"{\p1}m 0 0", "ass", status=2)
@@ -63,3 +63,54 @@ class Subtitles(unittest.TestCase):
                 "\n\n3\n00:00:03,000 --> 00:00:04,000\nc")
         self.assertEqual(self.check_file(text), {"duration_ms": 1, "width": 1,
                                                  "lines": 1, "order": 1, "overlap": 2})
+
+    def test_joint_load(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\n123456789\n\n"
+        result = self.check_file(text + text.replace("789", "780"))
+        self.assertEqual(result, {"combined_cps": 1, "overlap": 1})
+
+    def test_hidden_and_markup(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\n"
+        self.assertEqual(self.check_file(text+"\u200b", status=1), {"empty": 1})
+        self.check_file(text+"<i>Hi", status=2)
+        self.check_file("WEBVTT\n\n00:01.000 --> 00:02.000 line:abc\nHi", "vtt", status=2)
+        self.assertEqual(self.check_file(text+"Hi", source=text+"\u200fHi", status=1),
+                         {"direction": 1})
+
+    def test_terms_and_continuity(self):
+        one = "1\n00:00:01,000 --> 00:00:03,000\n"
+        two = "\n\n2\n00:00:04,000 --> 00:00:06,000\n"
+        ref = one+"[A] Who…"+two+"The queen!"
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder)/"terms.json"
+            file.write_text('{"queen":["rainha"]}', encoding="utf8")
+            opts = ["--glossario", str(file)]
+            self.assertEqual(self.check_file(one+"Rainha"+two+"Ela!", source=ref, options=opts),
+                             {"term": 1, "anticipation": 1, "speaker": 1, "pause": 1})
+            self.assertEqual(self.check_file(one+"[A] Quem…"+two+"A rainha!", source=ref,
+                                             options=opts), {})
+            self.check_file(one+"Hi", status=2, options=opts)
+            self.assertIn("duplicate", self.check_file(one+"Hi"+two+"Hi", source=ref))
+            file.write_text('{"queen":["rainha"],"reine":["rainha"]}', encoding="utf8")
+            got = self.check_file(one+"Rainha"+two+"A rainha!", source=one+"reine"+two+"queen",
+                                  options=opts)
+            self.assertEqual(got, {})
+
+    def test_coordinates(self):
+        head = "[Events]\nFormat: Layer, Start, End, Style, Text\n"
+        line = "Dialogue: 0,0:00:01.00,0:00:03.00,Default,"
+        first = head+line+r"{\an7\pos(100,100)}Hi"+"\n"+line
+        self.assertEqual(self.check_file(first+r"{\an7\pos(800,100)}Hi", "ass"), {})
+        for tag in (r"{\an8\pos(100,100)}", r"{\an7\move(0,100,200,100)}"):
+            self.assertEqual(self.check_file(first+tag+"Hi", "ass"), {"collision": 1})
+        self.check_file(first+r"{\pos(10)}Hi", "ass", status=2)
+        self.check_file(first+r"{\i1Hi", "ass", status=2)
+        self.check_file(first.replace("0,", "x,", 1)+"Hi", "ass", status=2)
+
+    def test_styles(self):
+        text = ("[V4+ Styles]\nFormat: Name, Fontsize, Alignment\nStyle: Base,36,2\n"
+                "[Events]\nFormat: Layer, Start, End, Style, Text\n"
+                "Dialogue: 0,0:00:00.00,0:00:02.00,Base,Hi")
+        self.assertEqual(self.check_file(text, "ass", source=text.replace("36","96"), status=1),
+                         {"style": 1})
+        self.check_file(text.replace(",Base,", ",Missing,"), "ass", status=2)
