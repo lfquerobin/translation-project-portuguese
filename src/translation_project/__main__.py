@@ -288,6 +288,10 @@ def main(argv=None):
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("configurar", help="prévia e preferências da obra")
     entrada = sys.argv[1:] if argv is None else argv
+    comandos.add_parser("audiovisual", help="confere legendas SRT, VTT e ASS")
+    if entrada and entrada[0] == "audiovisual":
+        from .audiovisual import main as audiovisual
+        return audiovisual(entrada[1:])
     comandos.add_parser("manga", help="catálogo, prova e inspeção de mangá")
     if entrada and entrada[0] == "manga":
         from .manga import main as manga
