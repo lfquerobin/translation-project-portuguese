@@ -1,5 +1,19 @@
 # Integridade e qualidade literária
 
+## V4 híbrida
+
+Use este modo quando solicitado. Preserve a ordem das fontes, as dez passagens pertinentes e a revisão final. Cada unidade recebe uma redação e duas leituras separadas. Em testes de trechos avulsos, congele cada redação após o cotejo individual e trate as leituras externas como uma rodada editorial sobre cópias privadas.
+
+1. **Redação.** Use apenas a fonte liberada, as decisões anteriores autorizadas e os limites da entrega. Escreva pela voz e pela cena, sem tentar prever preferências do revisor. Na primeira leitura em português, teste fala e resposta em voz alta. Preserve a primeira solução natural e fiel. Congele a redação e identifique a versão antes de abrir os itens seguintes.
+2. **Sentido.** Um revisor confronta a cópia inteira com a fonte. Use o roteiro abaixo para localizar omissões, erros de agente, tempo, negação, referentes, números, termos e revelações antecipadas. Aponte o fragmento que comprova cada problema.
+3. **Leitura literária.** Outro revisor lê a mesma cópia sem ver o primeiro parecer. Leia primeiro o destino, depois a fonte. Teste ritmo, personalidade, emoção, naturalidade e pausas. Preserve repetições funcionais e estranhezas deliberadas. Em ambos os pareceres, registre por unidade o trecho exato, a substituição mínima e o ganho verificável ou explique por que manter. Não reescreva por preferência.
+4. **Verificações.** Execute as [verificações de documento](documentos.md) e de [legenda](audiovisual.md) que se aplicarem. Confira eventos simultâneos, limites e campos protegidos. Investigue cada alerta. Uma nota literária não libera erro técnico.
+5. **Consolidação.** Confira cada proposta contra a fonte e as duas falas vizinhas disponíveis. Registre aceitar, rejeitar ou deixar pendente e a razão. Resolva sobreposições em conjunto. Se duas escolhas preservam o mesmo efeito, mantenha a redação. Diante de perda de sentido, descarte a mudança mesmo que melhore a cadência. Preserve a cópia anterior e grave em separado. Repita os testes afetados, releia a unidade salva inteira nas duas línguas e registre pendências antes de entregar.
+
+Use agentes separados somente com autorização. Sem eles, execute leituras sucessivas e identifique a revisão individual. Em ensaio cego, mantenha redatores, revisores e jurados distintos. Só revele a chave após congelar os votos.
+
+## Roteiro de continuidade
+
 Aplique estas verificações dentro das dez passagens e na revisão final. Use somente material já liberado. Trate cada alerta como pergunta e confira a resposta na fonte.
 
 ## Antes de escrever
