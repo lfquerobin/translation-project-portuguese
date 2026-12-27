@@ -14,8 +14,16 @@ def require(ok, field):
         raise ValueError("V4: " + field)
 
 
+def _note(value, field):
+    require(isinstance(value, str) and value.strip(), field)
+
+
 def module(name):
     return runpy.run_path(str(Path(__file__).with_name(name + ".py")))
+
+
+VERSIONS = ("v6", "v7", "v8", "v9", "v10", "v11", "v12", "v11plus")
+EDIT_VERSIONS = ("v9", "v10", "v11", "v12", "v11plus")
 
 
 def plan(settings):
@@ -25,15 +33,18 @@ def plan(settings):
             and len({n.strip().casefold() for n in names}) == 3, "three distinct agents")
     depth = ("focused", "standard", "strict").index(settings["review_intensity"]) + 1
     finish = ["consolidation", "technical", "final_review"]
-    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11", "v12", "v11plus"):
+    version = settings.get("post_edit")
+    if version == "v11c":
+        version = "v11plus"
+    if version in VERSIONS:
         checks = ["semantic_recheck", "protected_terms", "ambiguity", "figurative_language", "cross_unit"]
         if settings["kind"] == "subtitles":
             checks += ["speakers", "screen_names"]
-        if settings["post_edit"] in ("v7", "v8", "v9", "v10", "v11", "v12", "v11plus"):
+        if version in ("v7", "v8", "v9", "v10", "v11", "v12", "v11plus"):
             checks += ["oral_delivery", "register_voice", "term_flow"]
             if settings["kind"] == "subtitles":
                 checks += ["compound_names", "syntax_breaks"]
-        if settings["post_edit"] in ("v8", "v9", "v10", "v11", "v12", "v11plus"):
+        if version in ("v8", "v9", "v10", "v11", "v12", "v11plus"):
             checks += ["humor_timing", "address_equivalence", "title_meaning"]
             kind = settings["kind"]
             if kind == "subtitles":
@@ -47,26 +58,29 @@ def plan(settings):
             else:
                 checks.append("narrative_rhythm")
             checks.append("nuance_recheck")
-        if settings["post_edit"] in ("v9", "v10", "v11", "v12", "v11plus"):
-            if settings["post_edit"] in ("v10", "v11", "v12", "v11plus"):
+        if version in EDIT_VERSIONS:
+            if version in ("v10", "v11", "v12", "v11plus"):
                 checks += ["sequence_reading", "quality_gain"]
             else:
                 checks.append("minimal_edits")
             checks += ["emotional_force", "regression_check"]
             if settings["kind"] == "subtitles":
                 checks.append("speaker_identity")
-            if settings["post_edit"] in ("v11", "v11plus"):
+            if version in ("v11", "v11plus"):
                 checks += ["action_agent", "action_completion", "term_specificity", "certainty"]
-            if settings["post_edit"] == "v11plus":
+            if version == "v11plus":
                 checks.append("narrative_recurrence")
-            if settings["post_edit"] in ("v12", "v11plus"):
+            if version in ("v12", "v11plus"):
                 priorities = {"timed_reading": "speaker_timing",
                               "visual_sequence": "balloon_economy",
                               "performance_rhythm": "spoken_cadence",
                               "discourse_flow": "argument_precision",
                               "narrative_rhythm": "narrative_voice"}
-                checks += ["risk_screen", next(priorities[k] for k in checks if k in priorities),
-                           "context_reread"]
+                priority = next(priorities[k] for k in checks if k in priorities)
+                if settings["post_edit"] == "v11c":
+                    checks = ["semantic_recheck", "implicit_limits", "cross_unit", priority, "context_reread"]
+                else:
+                    checks += ["risk_screen", priority, "context_reread"]
         finish[1:1] = checks
     return dict(intensity=settings["review_intensity"], isolated=True, freeze_before_reviews=True,
                 tasks=[dict(role=k, agent=n, checks=[] if i == 0 else [pair[i-1] for pair in CHECKS[:depth]])
@@ -107,16 +121,21 @@ def template(data, settings, unit, source, draft, final=None):
                           for t in workflow["tasks"][1:]},
                 final=fingerprint(final) if final is not None else None,
                 consolidation="", technical="", final_review=False)
-    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11", "v12", "v11plus"):
+    version = settings.get("post_edit")
+    if version == "v11c":
+        version = "v11plus"
+    if version in VERSIONS:
         result["post_edit"] = dict(final=result["final"], checks=dict.fromkeys(workflow["finish"][1:-2], ""),
                                    terms={}, speaker_exceptions={})
-        if "syntax_breaks" in result["post_edit"]["checks"]:
+        if settings["post_edit"] == "v11c":
+            result["post_edit"]["continuity"] = {}
+        if settings["kind"] == "subtitles" and version != "v6":
             result["post_edit"]["break_exceptions"] = {}
-        if settings["post_edit"] in ("v9", "v10", "v11", "v12", "v11plus"):
+        if version in EDIT_VERSIONS:
             result["post_edit"]["edits"] = {}
-        if settings["post_edit"] == "v11plus":
+        if version == "v11plus":
             result["post_edit"]["recurrences"] = {}
-        if settings["post_edit"] in ("v12", "v11plus"):
+        if version in ("v12", "v11plus"):
             result["post_edit"]["risks"] = {}
     return result
 
@@ -183,43 +202,51 @@ def break_alerts(cues, language, terms=()):
     return alerts
 
 
+def _links(actual, field):
+    links = actual.get(field)
+    require(isinstance(links, dict), field)
+    empty = "no_" + field
+    if links:
+        require(empty not in actual, "conflicting " + field + " evidence")
+    else:
+        _note(actual.get(empty), empty)
+    return links.items()
+
+
 def _post_edit(expected, report, raw):
     guard, actual = expected["post_edit"], report["post_edit"]
     require(raw and guard["final"] == actual["final"] == fingerprint(raw), "post_edit.final")
     for key in guard["checks"]:
-        note = actual["checks"][key]
-        require(isinstance(note, str) and note.strip(), key)
+        _note(actual["checks"][key], key)
+    compact = "continuity" in guard
+    if compact:
+        for location, link in _links(actual, "continuity"):
+            require(location.strip() and isinstance(link, dict), "continuity location")
+            prior = link.get("prior_ref")
+            require(isinstance(prior, str) and prior.strip() and prior.strip() != location.strip(),
+                    "continuity prior_ref")
+            require(link.get("decision") in ("preserve", "vary", "open"), "continuity decision")
+            _note(link.get("reason"), "continuity reason")
     if "edits" in guard:
         edits = actual["edits"]
         require(isinstance(edits, dict), "edits")
         if not edits:
-            note = actual.get("unchanged")
-            require(isinstance(note, str) and note.strip(), "unchanged")
+            _note(actual.get("unchanged"), "unchanged")
         for location, change in edits.items():
             require(location.strip() and isinstance(change, dict), "edit location")
-            if "quality_gain" in guard["checks"]:
+            if compact or "quality_gain" in guard["checks"]:
                 require(change.get("criterion") in ("meaning", "voice", "rhythm", "naturalness",
                         "emotion", "terms", "nuance", "technical"), "edit criterion")
-                if "action_agent" in guard["checks"]:
-                    contrast = change.get("source_check")
-                    require(isinstance(contrast, str) and contrast.strip(),
-                            "edit source_check")
+                if compact or "action_agent" in guard["checks"]:
+                    _note(change.get("source_check"), "edit source_check")
                 reason = "gain"
             else:
                 reason = "problem"
             for field in (reason, "before", "after", "recheck"):
-                value = change.get(field)
-                require(isinstance(value, str) and value.strip(), "edit " + field)
+                _note(change.get(field), "edit " + field)
             require(change["before"] != change["after"], "unchanged edit")
     if "recurrences" in guard:
-        links = actual.get("recurrences")
-        require(isinstance(links, dict), "recurrences")
-        if not links:
-            note = actual.get("no_recurrences")
-            require(isinstance(note, str) and note.strip(), "no_recurrences")
-        else:
-            require("no_recurrences" not in actual, "conflicting recurrence evidence")
-        for location, link in links.items():
+        for location, link in _links(actual, "recurrences"):
             require(location.strip() and isinstance(link, dict), "recurrence location")
             refs = link.get("references")
             require(isinstance(refs, list) and len(refs) >= 2
@@ -227,25 +254,29 @@ def _post_edit(expected, report, raw):
                     and location.strip() in {ref.strip() for ref in refs}
                     and len({ref.strip() for ref in refs}) == len(refs), "recurrence references")
             require(link.get("decision") in ("preserve", "vary"), "recurrence decision")
-            reason = link.get("reason")
-            require(isinstance(reason, str) and reason.strip(), "recurrence reason")
+            _note(link.get("reason"), "recurrence reason")
     if "risks" in guard:
         risks = actual.get("risks")
         require(isinstance(risks, dict), "risks")
         if risks and "recurrences" in guard:
             require("no_risks" not in actual, "conflicting risk evidence")
         if not risks:
-            note = actual.get("no_risks")
-            require(isinstance(note, str) and note.strip(), "no_risks")
+            _note(actual.get("no_risks"), "no_risks")
         for location, risk in risks.items():
             require(location.strip() and isinstance(risk, dict), "risk location")
             kinds = risk.get("kinds")
             allowed = ("action_agent", "action_completion", "term_specificity", "certainty")
+            if compact:
+                allowed += ("implicit",)
             require(isinstance(kinds, list) and kinds and all(k in allowed for k in kinds)
                     and len(kinds) == len(set(kinds)), "risk kinds")
+            if "implicit" in kinds:
+                _note(risk.get("implicit_point"), "risk implicit_point")
+                require(risk.get("decision") in ("open", "explicit"), "risk implicit decision")
+            if compact and location in edits and "source_check" not in risk and "reread" not in risk:
+                continue  # The edit already supplies source_check and recheck.
             for field in ("source_check", "reread"):
-                note = risk.get(field)
-                require(isinstance(note, str) and note.strip(), "risk " + field)
+                _note(risk.get(field), "risk " + field)
         for location, change in edits.items():
             if change["criterion"] in ("meaning", "terms", "nuance"):
                 require(location in risks, "risk missing " + location)
@@ -253,18 +284,17 @@ def _post_edit(expected, report, raw):
     require(isinstance(exceptions, dict) and set(exceptions) == set(guard["speaker_exceptions"]),
             "speaker_exceptions")
     for cue, reason in exceptions.items():
-        require(isinstance(reason, str) and reason.strip(), "speaker " + cue)
+        _note(reason, "speaker " + cue)
     if "break_exceptions" in guard:
         reasons = actual["break_exceptions"]
         require(isinstance(reasons, dict) and set(reasons) == set(guard["break_exceptions"]),
                 "break_exceptions")
         for key, note in reasons.items():
-            require(isinstance(note, str) and note.strip(), "line break " + key)
+            _note(note, "line break " + key)
     terms = actual["terms"]
     require(isinstance(terms, dict), "terms")
     if not terms:
-        reason = actual.get("no_terms")
-        require(isinstance(reason, str) and reason.strip(), "terms or no_terms")
+        _note(actual.get("no_terms"), "terms or no_terms")
         return
     body = _visible(raw)
     for term, count in terms.items():
@@ -280,10 +310,9 @@ def verify(expected, report, final=None):
         for key in ("agent", "draft"):
             require(row[key] == reading[key], role + "." + key)
         for check in reading["findings"]:
-            note = row["findings"].get(check)
-            require(isinstance(note, str) and note.strip(), role + "." + check)
+            _note(row["findings"].get(check), role + "." + check)
     for key in ("technical", "consolidation"):
-        require(isinstance(report[key], str) and report[key].strip(), key)
+        _note(report[key], key)
     require(report["final_review"] is True, "final_review")
     if "post_edit" in expected:
         _post_edit(expected, report, final)
@@ -333,7 +362,7 @@ def main():
                 reference = av["read"](args.source) if settings["timing"] == "preserve" else None
                 cues = av["read"](args.final)
                 result = av["audit"](cues, args.profile, source=reference)
-                if settings.get("post_edit") in ("v9", "v10", "v11", "v12", "v11plus"):
+                if settings.get("post_edit") in ("v9", "v10", "v11", "v12", "v11plus", "v11c"):
                     import re
                     for index, cue in enumerate(cues, 1):
                         require(not re.search(r"\[\s*[^\W\d_]\.?\s*\]", cue.text),

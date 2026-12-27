@@ -183,6 +183,9 @@ class SetupCLI(unittest.TestCase):
     def test_v11plus_delivery(self):
         self._quality_delivery("v11plus")
 
+    def test_v11c_delivery(self):
+        self._quality_delivery("v11c")
+
     def test_v12_delivery(self):
         self._quality_delivery("v12")
 
@@ -192,11 +195,16 @@ class SetupCLI(unittest.TestCase):
                     translator="T",semantic_reviewer="S",literary_reviewer="L"))
         setup=self.cli(request,"--apply")
         plan=setup['review_plan']['finish']
-        self.assertLess(plan.index('semantic_recheck'),plan.index('oral_delivery'))
-        self.assertIn('register_voice',plan)
-        self.assertIn('term_flow',plan)
-        self.assertIn('quality_gain',plan)
-        self.assertIn('sequence_reading',plan)
+        compact = version == "v11c"
+        if compact:
+            self.assertEqual(plan, ["consolidation", "semantic_recheck", "implicit_limits", "cross_unit",
+                                    "speaker_timing", "context_reread", "technical", "final_review"])
+        else:
+            self.assertLess(plan.index('semantic_recheck'),plan.index('oral_delivery'))
+            self.assertIn('register_voice',plan)
+            self.assertIn('term_flow',plan)
+            self.assertIn('quality_gain',plan)
+            self.assertIn('sequence_reading',plan)
         self.assertNotIn('minimal_edits',plan)
         semantic = ("action_agent", "action_completion", "term_specificity", "certainty")
         for field in semantic:
@@ -230,8 +238,31 @@ class SetupCLI(unittest.TestCase):
                 record.write_text(json.dumps(report),encoding="utf8")
                 check(code,"--evidence",str(record))
             guard["edits"]={"1":dict(criterion="rhythm",gain="Shorter pause",before="Mar Negro",after="Olha o Mar Negro!",recheck="Tone")}
-            if version == "v11plus":
-                self.assertIn("narrative_recurrence", plan)
+            if compact:
+                guard["edits"]["1"]["source_check"] = "Place name retained"
+                guard["no_recurrences"] = "No repeated motif"
+                guard["no_risks"] = "Only rhythm"
+                if not split:
+                    attempt(2)
+                    guard["no_continuity"] = "No earlier material available"
+                    attempt(0)
+                    link = dict(prior_ref="Prologue §2", decision="preserve", reason="Same place")
+                    guard["continuity"]["1"] = link
+                    attempt(2)
+                    del guard["no_continuity"]
+                    attempt(0)
+                    for field, invalid in (("prior_ref", " "), ("prior_ref", "1"),
+                                           ("decision", "guess"), ("reason", "")):
+                        value = link[field]
+                        link[field] = invalid
+                        attempt(2)
+                        link[field] = value
+                else:
+                    guard["no_continuity"] = "No earlier material available"
+                del guard["no_recurrences"]
+                del guard["no_risks"]
+            if version in ("v11plus", "v11c"):
+                self.assertEqual("narrative_recurrence" in plan, not compact)
                 guard["edits"]["1"]["source_check"] = "Place name retained"
                 if not split:
                     guard["no_risks"] = "Only rhythm"
@@ -256,8 +287,9 @@ class SetupCLI(unittest.TestCase):
                     del guard["no_risks"]
             else:
                 self.assertNotIn("recurrences", guard)
-            if version in ("v12", "v11plus"):
-                self.assertEqual(plan[-5:-2], ["risk_screen", "speaker_timing", "context_reread"])
+            if version in ("v12", "v11plus", "v11c"):
+                if not compact:
+                    self.assertEqual(plan[-5:-2], ["risk_screen", "speaker_timing", "context_reread"])
                 if not split:
                     attempt(2)
                     guard["no_risks"] = "Only rhythm"
@@ -271,7 +303,24 @@ class SetupCLI(unittest.TestCase):
                 guard["risks"]["1"] = risk
                 if not split:
                     attempt(0)
-                    if version == "v11plus":
+                    if compact:
+                        brief = dict(kinds=["implicit"], implicit_point="Unnamed listener", decision="open")
+                        guard["risks"]["1"] = brief
+                        attempt(0)
+                        for field in ("implicit_point", "decision"):
+                            value = brief.pop(field)
+                            attempt(2)
+                            brief[field] = value
+                        brief["decision"] = "guess"
+                        attempt(2)
+                        brief["decision"] = "explicit"
+                        brief["reread"] = "Listener addressed"
+                        attempt(2)
+                        del brief["reread"]
+                        guard["risks"] = {"2": brief}
+                        attempt(2)
+                        guard["risks"] = {"1": risk}
+                    if version in ("v11plus", "v11c"):
                         guard["no_risks"] = "Only rhythm"
                         attempt(2)
                         del guard["no_risks"]
@@ -281,7 +330,7 @@ class SetupCLI(unittest.TestCase):
                         risk[field] = invalid
                         attempt(2)
                         risk[field] = value
-            if version in ("v11", "v11plus"):
+            if version in ("v11", "v11plus", "v11c"):
                 guard["edits"]["1"].pop("source_check", None)
                 if not split:
                     attempt(2)
@@ -310,7 +359,7 @@ class SetupCLI(unittest.TestCase):
                         note = guard["checks"].pop(field)
                         attempt(2)
                         guard["checks"][field] = note
-                guard['checks']['regression_check']=''
+                guard['checks']['implicit_limits' if compact else 'regression_check']=''
                 attempt(2)
 
         final.write_bytes(timing+b"[M] Olha o Mar Negro!")

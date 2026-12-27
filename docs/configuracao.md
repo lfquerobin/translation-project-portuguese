@@ -336,3 +336,21 @@ Em `post_edit.recurrences`, identifique cada vínculo pela localização atual. 
 Sem recorrências, deixe o mapa vazio e explique em `post_edit.no_recurrences` o que conferiu e por que não há vínculos. O verificador confere a estrutura. Cabe ao leitor conferir as referências e o efeito literário.
 
 Repita a localização usada como chave entre as referências, com a mesma grafia. Use `no_risks` e `no_recurrences` somente quando o mapa correspondente estiver vazio.
+
+## Conferência V11c
+
+Para usar a V11c, selecione revisão híbrida e `post_edit: v11c`. Preserve a redação independente, as duas leituras da cópia congelada e toda a cobertura da V11plus, inclusive nos trechos sem emendas. Em `post_edit.checks`, registre só cinco observações concretas. Cite as localizações dos mapas para evitar repetir a análise.
+
+1. Em `semantic_recheck`, confira quem age, até onde a ação vai, a precisão dos termos e o grau de certeza. Confira também negação, figuras, títulos e tratamentos.
+2. Em `implicit_limits`, procure detalhes que a tradução tornou explícitos. Para cada ponto em risco, acrescente `implicit` a `risks[local].kinds`, nomeie o implícito em `implicit_point` e escolha `decision`. Só use `explicit` se `source_check` identificar uma pista suficiente na fonte naquele momento. Sem essa pista, mantenha a questão aberta (`open`). Se só se ouvem passos, evite nomear quem chega.
+3. Em `cross_unit`, confira voz, relações, termos, pistas e motivos. Consulte só a fonte atual e o contexto anterior autorizado, sem abrir outras traduções, versões prévias ou unidades futuras. Use `recurrences` como na V11plus. Para cada vínculo entre unidades, registre em `continuity` a localização atual e uma referência anterior autorizada. Preserve, varie com motivo ou mantenha em aberto. Sem vínculo, use `continuity: {}` e justifique em `no_continuity`, indicando se faltou contexto.
+4. Na prioridade da modalidade indicada pela V12, confira também a leitura em sequência e os limites do suporte. Nas legendas, confira identidade, nomes compostos, quebras e tempo de leitura.
+5. Em `context_reread`, releia a sequência inteira para detectar perdas de voz, oralidade, ritmo, humor, emoção ou nuance depois das emendas.
+
+Exemplo de entrada em `continuity` para uma voz que volta sem identificação.
+
+```json
+{"C4 §8": {"prior_ref": "C3 §12", "decision": "open", "reason": "O mesmo vocativo reaparece, mas ainda não identifica a voz."}}
+```
+
+Mantenha `edits`, `risks`, `recurrences` e suas justificativas de ausência como na V11plus. Se a mesma emenda já cobre o risco, omita juntos `source_check` e `reread` do risco. Valem `source_check` e `recheck` da emenda com chave idêntica. Em outros casos, preencha ambos no risco. O leitor avalia a pista, a autorização e o efeito literário. Conclua a verificação técnica e releia integralmente a entrega salva antes de confirmar `final_review` e avançar.
