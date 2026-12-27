@@ -60,6 +60,8 @@ field("review", "Como complementar a revisão final obrigatória?", "What should
       "final comparative independent hybrid", "final", "guided")
 field("review_intensity", "Qual a intensidade das duas leituras?", "How thorough should both readings be?",
       "focused standard strict", "standard", "quick")
+field("post_edit", "Como conferir o texto consolidado?", "How should the consolidated text be checked?",
+      "standard v6", level="guided")
 field("translator", "Quem redige?", "Who drafts the translation?", level="quick")
 field("semantic_reviewer", "Quem confere o sentido?", "Who checks meaning?", level="quick")
 field("literary_reviewer", "Quem confere voz e ritmo?", "Who checks voice and rhythm?", level="quick")
@@ -136,6 +138,7 @@ LABELS = {
     "adjust": ("Ajustar", "Adjust"), "transcript": ("Transcrição", "Transcript"),
     "maintain": ("Manter atualizado", "Maintain"), "existing": ("Usar o existente", "Use existing"),
     "propose": ("Propor entradas", "Propose entries"), "comparative": ("Comparativa", "Comparative"),
+    "v6": ("V6 com cotejo final", "V6 with final source check"),
     "hybrid": ("V4 híbrida", "V4 hybrid"),
     "standard": ("Padrão", "Standard"),
     "focused": ("Focada", "Focused"), "strict": ("Rigorosa", "Strict"),
@@ -176,6 +179,7 @@ TITLES = {
     "timing": ("Tempos das legendas", "Subtitle timing"),
     "glossary": ("Glossário", "Glossary"),
     "review_intensity": ("Intensidade", "Intensity"),
+    "post_edit": ("Conferência após a edição", "Post-edit checks"),
     "translator": ("Redação", "Translator"),
     "semantic_reviewer": ("Sentido", "Semantic reviewer"),
     "literary_reviewer": ("Leitura literária", "Literary reviewer"),

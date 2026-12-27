@@ -47,6 +47,54 @@ class NovelIntegration(unittest.TestCase):
         return dict(BASE,answers=dict(BASE['answers'],review='hybrid',agents='parallel',
                     translator='A',semantic_reviewer='B',literary_reviewer='C',**options))
 
+    def test_post_edit_export(self):
+        req=self.hybrid(post_edit='v6')
+        plan=self.configure(req,'--apply')['review_plan']
+        self.assertEqual(plan,self.cli('configure')['review_plan'])
+        self.assertIn('cross_unit',plan['finish'])
+        self.assertNotIn('screen_names',plan['finish'])
+        source,draft,record=[self.root/n for n in ('ja.txt','translation.md','checks.json')]
+        source.write_bytes('やあ！'.encode())
+        draft.write_bytes(b'Oi!')
+        args=['--source',source,'--draft',draft]
+        evidence=self.compose(*args,code=1)['evidence']
+        for row in evidence['readings'].values():
+            for key in row['findings']:
+                row['findings'][key]='Greeting'
+        evidence.update(technical='Markdown',consolidation='Keep greeting',final_review=True)
+        guard=evidence['post_edit']
+        def attempt(code):
+            record.write_text(json.dumps(evidence),encoding='utf8')
+            self.compose(*args,'--evidence',record,'--out',self.out,code=code)
+        attempt(2)
+        for key in guard['checks']:
+            guard['checks'][key]='Greeting preserved'
+        guard['terms']={'Oi!':2}
+        attempt(2)
+        guard['terms']={'Oi!':1}
+        guard['final']='stale'
+        attempt(2)
+        self.assertFalse(self.out.exists())
+        guard['final']=evidence['final']
+        attempt(0)
+
+    def test_post_edit_speakers(self):
+        h=runpy.run_path(str(LIB/'hybrid.py'))
+        settings=dict(self.hybrid(post_edit='v6')['answers'],kind='subtitles',review_intensity='strict')
+        raw=b'[N] Hello!'
+        expected=h['template'](dict(obra='O',versao='1'),settings,'C1',b'source',b'copy',raw)
+        guard=expected['post_edit']
+        guard['speaker_exceptions']={'4':''}
+        self.assertIn('screen_names',guard['checks'])
+        data=json.loads(json.dumps(expected))
+        post=data['post_edit']
+        post['terms']={'Hello':1}
+        post['checks']=dict.fromkeys(post['checks'],'Checked frame 4')
+        with self.assertRaises(ValueError):
+            h['_post_edit'](expected,data,raw)
+        post['speaker_exceptions']['4']='Abbreviation at cut'
+        h['_post_edit'](expected,data,raw)
+
     def test_hybrid_interview(self):
         req=self.hybrid()
         del req['answers']['translator']

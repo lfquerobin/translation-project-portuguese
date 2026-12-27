@@ -191,7 +191,7 @@ def main(argv=None):
                                             args.draft.read_bytes(),proof['markdown'].encode())
                 proof['evidence']=expected
                 if args.evidence:
-                    hybrid['verify'](expected,cfg['parse'](args.evidence.read_bytes()))
+                    hybrid['verify'](expected,cfg['parse'](args.evidence.read_bytes()),proof['markdown'].encode())
             if not (args.source and args.draft and args.evidence):
                 proof['scope']['advance']=False
                 proof['blockers'].append('V4: --source --draft --evidence')

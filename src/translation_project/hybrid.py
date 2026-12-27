@@ -24,10 +24,16 @@ def plan(settings):
     require(all(isinstance(n, str) and n.strip() for n in names)
             and len({n.strip().casefold() for n in names}) == 3, "three distinct agents")
     depth = ("focused", "standard", "strict").index(settings["review_intensity"]) + 1
+    finish = ["consolidation", "technical", "final_review"]
+    if settings.get("post_edit") == "v6":
+        checks = ["semantic_recheck", "protected_terms", "ambiguity", "figurative_language", "cross_unit"]
+        if settings["kind"] == "subtitles":
+            checks += ["speakers", "screen_names"]
+        finish[1:1] = checks
     return dict(intensity=settings["review_intensity"], isolated=True, freeze_before_reviews=True,
                 tasks=[dict(role=k, agent=n, checks=[] if i == 0 else [pair[i-1] for pair in CHECKS[:depth]])
                        for i, (k, n) in enumerate(zip(ROLES, names))],
-                finish=["consolidation", "technical", "final_review"])
+                finish=finish)
 
 
 def effective(config, unit, volume=None):
@@ -41,7 +47,7 @@ def effective(config, unit, volume=None):
         if target is not None and identifier == str(target):
             settings.update(override["settings"])
     if settings.get("review") != "hybrid":
-        for name in (*ROLES, "review_intensity"):
+        for name in (*ROLES, "review_intensity", "post_edit"):
             settings.pop(name, None)
     return settings
 
@@ -57,15 +63,61 @@ def template(data, settings, unit, source, draft, final=None):
     identity = [data["obra"], data["versao"], str(unit), settings]
     frozen = dict(context=fingerprint(json.dumps(identity, sort_keys=True).encode()),
                   source=fingerprint(source), draft=fingerprint(draft))
-    return dict(frozen=frozen, translator=settings["translator"],
+    result = dict(frozen=frozen, translator=settings["translator"],
                 readings={t["role"]: dict(agent=t["agent"], draft=frozen["draft"],
                                           findings=dict.fromkeys(t["checks"], ""))
                           for t in workflow["tasks"][1:]},
                 final=fingerprint(final) if final is not None else None,
                 consolidation="", technical="", final_review=False)
+    if settings.get("post_edit") == "v6":
+        result["post_edit"] = dict(final=result["final"], checks=dict.fromkeys(workflow["finish"][1:-2], ""),
+                                   terms={}, speaker_exceptions={})
+    return result
 
 
-def verify(expected, report):
+def _visible(raw):
+    """Get searchable output without expanding arbitrary archives or embedded images."""
+    import io
+    import re
+    import zipfile
+    from html import unescape
+    if raw.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            pages = [i for i in archive.infolist() if i.filename.endswith((".html", ".xhtml", "word/document.xml"))]
+            require(sum(i.file_size for i in pages) <= 16000000, "document size")
+            text = " ".join(archive.read(i).decode("utf-8-sig") for i in pages)
+    else:
+        text = raw.decode("utf-8-sig")
+    if "[Events]" in text:
+        text = " ".join(line.split(",", 9)[-1] for line in text.splitlines() if line.startswith("Dialogue:"))
+        text = text.replace("\\N", " ")
+    return " ".join(unescape(re.sub(r"<[^>]*>|\{\\[^}]*\}", "", text)).casefold().split())
+
+
+def _post_edit(expected, report, raw):
+    guard, actual = expected["post_edit"], report["post_edit"]
+    require(raw and guard["final"] == actual["final"] == fingerprint(raw), "post_edit.final")
+    for key in guard["checks"]:
+        note = actual["checks"][key]
+        require(isinstance(note, str) and note.strip(), key)
+    exceptions = actual["speaker_exceptions"]
+    require(isinstance(exceptions, dict) and set(exceptions) == set(guard["speaker_exceptions"]),
+            "speaker_exceptions")
+    for cue, reason in exceptions.items():
+        require(isinstance(reason, str) and reason.strip(), "speaker " + cue)
+    terms = actual["terms"]
+    require(isinstance(terms, dict), "terms")
+    if not terms:
+        reason = actual.get("no_terms")
+        require(isinstance(reason, str) and reason.strip(), "terms or no_terms")
+        return
+    body = _visible(raw)
+    for term, count in terms.items():
+        require(isinstance(term, str) and term.strip() and type(count) is int and count > 0, "term count")
+        require(body.count(" ".join(term.casefold().split())) >= count, "missing term: " + term)
+
+
+def verify(expected, report, final=None):
     for name in ("frozen", "translator", "final"):
         require(report[name] == expected[name], name)
     for role, reading in expected["readings"].items():
@@ -78,6 +130,8 @@ def verify(expected, report):
     for key in ("technical", "consolidation"):
         require(isinstance(report[key], str) and report[key].strip(), key)
     require(report["final_review"] is True, "final_review")
+    if "post_edit" in expected:
+        _post_edit(expected, report, final)
 
 
 def registered(data, row, path, local):
@@ -91,7 +145,7 @@ def registered(data, row, path, local):
     draft = local(row["arquivo"] + ".draft")
     report = local(row["arquivo"] + ".hybrid.json")
     expected = template(data, settings, row["id"], source.read_bytes(), draft.read_bytes(), path.read_bytes())
-    verify(expected, module("configure")["parse"](report.read_bytes()))
+    verify(expected, module("configure")["parse"](report.read_bytes()), path.read_bytes())
 
 
 def main():
@@ -122,9 +176,14 @@ def main():
                 reference = av["read"](args.source) if settings["timing"] == "preserve" else None
                 result = av["audit"](av["read"](args.final), args.profile, source=reference)
                 require(result["events"] and not result["errors"], str(result["counts"]))
+                if "post_edit" in expected:
+                    expected["post_edit"]["speaker_exceptions"] = {
+                        str(item["cue"]): "" for item in result["issues"] if item["code"] == "speaker"}
+                    require(not any(result["counts"].get(k) for k in ("width", "lines", "cps", "combined_cps")),
+                            "reading limits")
         if args.evidence:
             require(args.final, "--final")
-            verify(expected, cfg["parse"](args.evidence.read_bytes()))
+            verify(expected, cfg["parse"](args.evidence.read_bytes()), args.final.read_bytes())
         print(json.dumps(dict(verified=bool(args.evidence), evidence=expected), indent=2))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         cli.error(str(exc))

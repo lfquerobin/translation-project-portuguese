@@ -41,7 +41,7 @@ Para obras em EPUB com entrega em Markdown, siga o [guia de preparação do volu
 
 ## Preparar a tradução
 
-Para toda tradução e revisão, aplique [integridade e qualidade literária](docs/continuidade.md), inclusive em trechos avulsos. Quando o pedido ou a configuração confirmada da unidade selecionar a [V4 híbrida](docs/continuidade.md#v4-híbrida), reserve o roteiro adicional de continuidade para depois da redação independente.
+Para toda tradução e revisão, aplique [integridade e qualidade literária](docs/continuidade.md), inclusive em trechos avulsos. Quando o pedido ou a configuração confirmada da unidade selecionar a [V4 híbrida](docs/continuidade.md#v4-híbrida), aplique também a [conferência V6](docs/configuracao.md#conferência-v6-após-a-edição) quando configurada e reserve o roteiro adicional de continuidade para depois da redação independente.
 
 - Identifique a edição e a unidade pelos dados disponíveis. Leia integralmente o original ou, na ausência dele, a fonte de trabalho. Consulte o contexto anterior, o glossário e as vozes pertinentes à cena, ao interlocutor e ao que cada um sabe.
 - Com original e apoio separados, preserve a primeira leitura das passagens difíceis e uma primeira redação pelo original antes de abrir o apoio. Depois confira edição, título, limites e texto integral do apoio. Se viu as fontes juntas, declare a exposição no registro de revisão quando houver. Consulte a [ordem de leitura e confronto](docs/fluxo.md#leitura-independente).
