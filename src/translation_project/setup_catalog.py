@@ -61,7 +61,7 @@ field("review", "Como complementar a revisão final obrigatória?", "What should
 field("review_intensity", "Qual a intensidade das duas leituras?", "How thorough should both readings be?",
       "focused standard strict", "standard", "quick")
 field("post_edit", "Como conferir o texto consolidado?", "How should the consolidated text be checked?",
-      "standard v6 v7 v8 v9", level="guided")
+      "standard v6 v7 v8 v9 v10", level="guided")
 field("translator", "Quem redige?", "Who drafts the translation?", level="quick")
 field("semantic_reviewer", "Quem confere o sentido?", "Who checks meaning?", level="quick")
 field("literary_reviewer", "Quem confere voz e ritmo?", "Who checks voice and rhythm?", level="quick")
@@ -138,6 +138,7 @@ LABELS = {
     "adjust": ("Ajustar", "Adjust"), "transcript": ("Transcrição", "Transcript"),
     "maintain": ("Manter atualizado", "Maintain"), "existing": ("Usar o existente", "Use existing"),
     "propose": ("Propor entradas", "Propose entries"), "comparative": ("Comparativa", "Comparative"),
+    "v10": ("V10 com revisão por ganho de qualidade", "V10 with quality-driven review"),
     "v9": ("V9 com intervenção conservadora", "V9 with conservative editing"),
     "v8": ("V8 com revisão por modalidade e nuance", "V8 with medium and nuance checks"),
     "v7": ("V7 com cotejo, oralidade e fluidez", "V7 with source, speech and flow checks"),

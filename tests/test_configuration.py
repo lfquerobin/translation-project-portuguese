@@ -174,6 +174,66 @@ class SetupCLI(unittest.TestCase):
                                 '5.1':'quantity','7.1':'syntax','8.1':'syntax','9.1':'name'})
         self.assertNotIn('1.1',detect(cues,'en'))
 
+    def test_v10_delivery(self):
+        request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
+                    delivery="document",formats=["srt"],review="hybrid",post_edit="v10",
+                    translator="T",semantic_reviewer="S",literary_reviewer="L"))
+        setup=self.cli(request,"--apply")
+        plan=setup['review_plan']['finish']
+        self.assertLess(plan.index('semantic_recheck'),plan.index('oral_delivery'))
+        self.assertIn('register_voice',plan)
+        self.assertIn('term_flow',plan)
+        self.assertIn('quality_gain',plan)
+        self.assertIn('sequence_reading',plan)
+        self.assertNotIn('minimal_edits',plan)
+        self.assertEqual(setup['review_plan'],self.cli()['review_plan'])
+        source,draft,final,record=[self.dir/n for n in ("en.srt","pt.draft","pt.srt","proof.json")]
+        timing=b"1\n00:00:01,000 --> 00:00:04,000\n"
+        source.write_bytes(timing+b"Look at the Black Sea!\n")
+        draft.write_bytes(b"Mar Negro")
+        cmd=[sys.executable,"-IBS",str(SCRIPT.with_name("hybrid.py")),"--project",str(self.root),
+             "--unit","E1","--source",str(source),"--draft",str(draft),"--final",str(final),"--profile","anime"]
+        def check(code,*opts):
+            p=subprocess.run(cmd+list(opts),capture_output=True)
+            self.assertEqual(p.returncode,code,p.stderr)
+            if not code:
+                return json.loads(p.stdout)
+        for split in (True,False):
+            final.write_bytes(timing+(b"Olha o Mar\nNegro!\n" if split else b"Olha o Mar Negro!\n"))
+            preview=check(0)
+            report=preview["evidence"]
+            for row in report["readings"].values():
+                row["findings"]=dict.fromkeys(row["findings"],"Place name")
+            report.update(technical="timing",consolidation="Keep name",final_review=True)
+            guard=report["post_edit"]
+            guard["terms"]={"Mar Negro":1}
+            guard["checks"]=dict.fromkeys(guard["checks"],"Place name checked")
+            def attempt(code):
+                record.write_text(json.dumps(report),encoding="utf8")
+                check(code,"--evidence",str(record))
+            guard["edits"]={"1":dict(criterion="rhythm",gain="Shorter pause",before="Mar Negro",after="Olha o Mar Negro!",recheck="Tone")}
+            if split:
+                self.assertEqual(preview['break_alerts'],{'1.1':'name'})
+                attempt(2)
+                guard['break_exceptions']['1.1']='False positive'
+                attempt(2)
+            else:
+                attempt(0)
+                guard["edits"]["1"]["criterion"]="preference"
+                attempt(2)
+                guard["edits"]["1"]["criterion"]="emotion"
+                guard["edits"]["1"]["gain"]=""
+                attempt(2)
+                guard["edits"]={}
+                attempt(2)
+                guard["unchanged"]="Unchanged wording"
+                attempt(0)
+                guard['checks']['regression_check']=''
+                attempt(2)
+
+        final.write_bytes(timing+b"[M] Olha o Mar Negro!")
+        check(2)
+
     def test_v9_delivery(self):
         request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
                     delivery="document",formats=["srt"],review="hybrid",post_edit="v9",
