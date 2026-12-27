@@ -140,6 +140,63 @@ class SetupCLI(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(),legacy)
         self.assertEqual(self.md.read_bytes(),saved)
 
+    def test_v7_boundaries(self):
+        import runpy
+        from types import SimpleNamespace
+        detect=runpy.run_path(str(SCRIPT.with_name('hybrid.py')))['break_alerts']
+        lines=['Chegou a\nchuva.', 'Olha o Rio\nde Janeiro!', 'O rei das\nsombras',
+               '-[A] Para!\n-[B] Nunca!', 'Correu 20\nkm.', 'Vem comigo,\npor favor.',
+               'Eu não\nquero.', 'Ele vai\nchegar.', 'Lá vem João\nSilva.']
+        cues=[SimpleNamespace(text=x) for x in lines]
+        flags=detect(cues,'pt-BR',['rei das sombras'])
+        self.assertEqual(flags,{'1.1':'syntax','2.1':'name','3.1':'protected_term',
+                                '5.1':'quantity','7.1':'syntax','8.1':'syntax','9.1':'name'})
+        self.assertNotIn('1.1',detect(cues,'en'))
+
+    def test_v7_delivery(self):
+        request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
+                    delivery="document",formats=["srt"],review="hybrid",post_edit="v7",
+                    translator="T",semantic_reviewer="S",literary_reviewer="L"))
+        setup=self.cli(request,"--apply")
+        plan=setup['review_plan']['finish']
+        self.assertLess(plan.index('semantic_recheck'),plan.index('oral_delivery'))
+        self.assertIn('register_voice',plan)
+        self.assertIn('term_flow',plan)
+        self.assertEqual(setup['review_plan'],self.cli()['review_plan'])
+        source,draft,final,record=[self.dir/n for n in ("en.srt","pt.draft","pt.srt","proof.json")]
+        timing=b"1\n00:00:01,000 --> 00:00:04,000\n"
+        source.write_bytes(timing+b"Look at the Black Sea!\n")
+        draft.write_bytes(b"Mar Negro")
+        cmd=[sys.executable,"-IBS",str(SCRIPT.with_name("hybrid.py")),"--project",str(self.root),
+             "--unit","E1","--source",str(source),"--draft",str(draft),"--final",str(final),"--profile","anime"]
+        def check(code,*opts):
+            p=subprocess.run(cmd+list(opts),capture_output=True)
+            self.assertEqual(p.returncode,code,p.stderr)
+            if not code:
+                return json.loads(p.stdout)
+        for split in (True,False):
+            final.write_bytes(timing+(b"Olha o Mar\nNegro!\n" if split else b"Olha o Mar Negro!\n"))
+            preview=check(0)
+            report=preview["evidence"]
+            for row in report["readings"].values():
+                row["findings"]=dict.fromkeys(row["findings"],"Place name")
+            report.update(technical="timing",consolidation="Keep name",final_review=True)
+            guard=report["post_edit"]
+            guard["terms"]={"Mar Negro":1}
+            guard["checks"]=dict.fromkeys(guard["checks"],"Place name checked")
+            def attempt(code):
+                record.write_text(json.dumps(report),encoding="utf8")
+                check(code,"--evidence",str(record))
+            if split:
+                self.assertEqual(preview['break_alerts'],{'1.1':'name'})
+                attempt(2)
+                guard['break_exceptions']['1.1']='False positive'
+                attempt(2)
+            else:
+                attempt(0)
+                guard['checks']['oral_delivery']=''
+                attempt(2)
+
     def test_hybrid_subtitle_delivery(self):
         request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
                     delivery="document",formats=["srt"],review="hybrid",review_intensity="focused",

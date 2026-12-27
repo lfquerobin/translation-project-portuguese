@@ -25,10 +25,14 @@ def plan(settings):
             and len({n.strip().casefold() for n in names}) == 3, "three distinct agents")
     depth = ("focused", "standard", "strict").index(settings["review_intensity"]) + 1
     finish = ["consolidation", "technical", "final_review"]
-    if settings.get("post_edit") == "v6":
+    if settings.get("post_edit") in ("v6", "v7"):
         checks = ["semantic_recheck", "protected_terms", "ambiguity", "figurative_language", "cross_unit"]
         if settings["kind"] == "subtitles":
             checks += ["speakers", "screen_names"]
+        if settings["post_edit"] == "v7":
+            checks += ["oral_delivery", "register_voice", "term_flow"]
+            if settings["kind"] == "subtitles":
+                checks += ["compound_names", "syntax_breaks"]
         finish[1:1] = checks
     return dict(intensity=settings["review_intensity"], isolated=True, freeze_before_reviews=True,
                 tasks=[dict(role=k, agent=n, checks=[] if i == 0 else [pair[i-1] for pair in CHECKS[:depth]])
@@ -69,9 +73,11 @@ def template(data, settings, unit, source, draft, final=None):
                           for t in workflow["tasks"][1:]},
                 final=fingerprint(final) if final is not None else None,
                 consolidation="", technical="", final_review=False)
-    if settings.get("post_edit") == "v6":
+    if settings.get("post_edit") in ("v6", "v7"):
         result["post_edit"] = dict(final=result["final"], checks=dict.fromkeys(workflow["finish"][1:-2], ""),
                                    terms={}, speaker_exceptions={})
+        if "syntax_breaks" in result["post_edit"]["checks"]:
+            result["post_edit"]["break_exceptions"] = {}
     return result
 
 
@@ -94,6 +100,49 @@ def _visible(raw):
     return " ".join(unescape(re.sub(r"<[^>]*>|\{\\[^}]*\}", "", text)).casefold().split())
 
 
+def break_alerts(cues, language, terms=()):
+    """Check visible lines within one cue. Never join turns or rewrite timing."""
+    import re
+    import unicodedata
+    def norm(value):
+        return " ".join(unicodedata.normalize("NFC", value).split())
+    pt = language.lower().replace("_", "-").split("-")[0] == "pt"
+    bound = set(("a o as os um uma uns umas de da do dos das em na no nas nos para pra pro "
+                 "pelo pela pelos pelas ao aos à às com sem por entre sobre até sob que se "
+                 "me te lhe lhes nos não nem mas ou e eu você ele ela nós eles elas vocês "
+                 "vou vai vão vamos ia pode posso podia deve tem tinha tá tô está estão "
+                 "estava foi ser ter").split())
+    alerts = {}
+    expressions = [norm(t).casefold().split() for t in terms if isinstance(t, str)]
+    for index, cue in enumerate(cues, 1):
+        lines = [norm(line) for line in cue.text.splitlines()]
+        for pos, (left, right) in enumerate(zip(lines, lines[1:]), 1):
+            if not left or not right:
+                continue
+            key = str(index) + "." + str(pos)
+            a, b = left.casefold(), right.casefold()
+            for words in expressions:
+                for i in range(1, len(words)):
+                    if (re.search(r"(?<!\w)" + re.escape(" ".join(words[:i])) + "$", a)
+                            and re.match(re.escape(" ".join(words[i:])) + r"(?!\w)", b)):
+                        alerts[key] = "protected_term"
+            if key in alerts or re.match(r"^(?:[-–—]|\[)", right):
+                continue
+            last = left.split()[-1]
+            if left.endswith("[") or re.fullmatch(r"\[[^]]+\]", last):
+                alerts[key] = "speaker"
+            elif re.match(r"^[,.;:!?%…)\]]", right) or left.endswith(("(", "“", "«")):
+                alerts[key] = "punctuation"
+            elif re.search(r"\d$", left) and re.match(r"^(?:kg|km|cm|ms|min|mm|m|s)\b", b):
+                alerts[key] = "quantity"
+            elif pt and last.casefold() in bound:
+                alerts[key] = "syntax"
+            elif last[0].isupper() and last[-1].isalpha() and (
+                    right[0].isupper() or re.match(r"^(?:de|d[oa]s?) [A-ZÀ-Þ]", right)):
+                alerts[key] = "name"
+    return alerts
+
+
 def _post_edit(expected, report, raw):
     guard, actual = expected["post_edit"], report["post_edit"]
     require(raw and guard["final"] == actual["final"] == fingerprint(raw), "post_edit.final")
@@ -105,6 +154,12 @@ def _post_edit(expected, report, raw):
             "speaker_exceptions")
     for cue, reason in exceptions.items():
         require(isinstance(reason, str) and reason.strip(), "speaker " + cue)
+    if "break_exceptions" in guard:
+        reasons = actual["break_exceptions"]
+        require(isinstance(reasons, dict) and set(reasons) == set(guard["break_exceptions"]),
+                "break_exceptions")
+        for key, note in reasons.items():
+            require(isinstance(note, str) and note.strip(), "line break " + key)
     terms = actual["terms"]
     require(isinstance(terms, dict), "terms")
     if not terms:
@@ -167,6 +222,8 @@ def main():
         settings = effective(config, args.unit, args.volume)
         expected = template(data, settings, args.unit, args.source.read_bytes(), args.draft.read_bytes(),
                             args.final.read_bytes() if args.final else None)
+        cues = None
+        alerts = {}
         if args.final:
             fmt = args.final.suffix.lower().lstrip(".")
             require(fmt in settings["formats"], "formats")
@@ -174,7 +231,12 @@ def main():
                 av = module("audiovisual")
                 require(args.profile in av["PROFILES"], "--profile")
                 reference = av["read"](args.source) if settings["timing"] == "preserve" else None
-                result = av["audit"](av["read"](args.final), args.profile, source=reference)
+                cues = av["read"](args.final)
+                result = av["audit"](cues, args.profile, source=reference)
+                guard = expected.get("post_edit", {})
+                if "break_exceptions" in guard:
+                    alerts = break_alerts(cues, settings["target_language"])
+                    guard["break_exceptions"] = dict.fromkeys(alerts, "")
                 require(result["events"] and not result["errors"], str(result["counts"]))
                 if "post_edit" in expected:
                     expected["post_edit"]["speaker_exceptions"] = {
@@ -183,8 +245,16 @@ def main():
                             "reading limits")
         if args.evidence:
             require(args.final, "--final")
-            verify(expected, cfg["parse"](args.evidence.read_bytes()), args.final.read_bytes())
-        print(json.dumps(dict(verified=bool(args.evidence), evidence=expected), indent=2))
+            report = cfg["parse"](args.evidence.read_bytes())
+            verify(expected, report, args.final.read_bytes())
+            if cues and "break_exceptions" in expected.get("post_edit", {}):
+                flags = break_alerts(cues, settings["target_language"], report["post_edit"]["terms"])
+                split = [k for k, reason in flags.items() if reason == "protected_term"]
+                require(not split, "split protected term: " + ", ".join(split))
+        output = dict(verified=bool(args.evidence), evidence=expected)
+        if alerts:
+            output["break_alerts"] = alerts
+        print(json.dumps(output, indent=2))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         cli.error(str(exc))
 
