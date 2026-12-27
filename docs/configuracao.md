@@ -312,3 +312,11 @@ Selecione revisão híbrida e `post_edit: v11`. Conclua as etapas da V10. Depois
 - `certainty` preserva possibilidade, hesitação e grau de compromisso da fala.
 
 Em cada alteração acrescente `source_check` ao registro V10. Cite a pista do original e o que ela permite afirmar. Se alguém começa a dizer “Talvez eu consiga…” e é interrompido, “Eu consegui” antecipa a conclusão e elimina a dúvida. Corrija ou desfaça a mudança e releia as falas vizinhas. Sem alterações, mantenha `unchanged` justificado. A validação exige registros preenchidos. O cotejo de sentido cabe ao revisor.
+
+## Conferência V12
+
+Escolha revisão híbrida e `post_edit: v12`. Mantenha a V10 e faça a triagem da sequência inteira em `risk_screen`, inclusive passagens mantidas. Examine sujeitos implícitos, ações interrompidas, termos específicos e incertezas. Reserve o cotejo aprofundado da V11 aos pontos de risco.
+
+Preencha `post_edit.risks` por localização, usando os mesmos IDs das edições. Inclua as mudanças classificadas como `meaning`, `terms` ou `nuance` e qualquer outro ponto com risco. Em cada registro, liste em `kinds` os tipos pertinentes entre `action_agent`, `action_completion`, `term_specificity` e `certainty`. Registre em `source_check` a pista da fonte e em `reread` o resultado de reler a solução com as falas vizinhas. Preserve o que o original deixa em aberto. Sem riscos, justifique o mapa vazio em `post_edit.no_risks`. A ausência de edições continua exigindo `unchanged` separadamente.
+
+A configuração escolhe uma prioridade conforme a modalidade. Confira locutores e leitura simultânea nas legendas (`speaker_timing`), concisão dos balões e viradas em sequências visuais (`balloon_economy`), cadência na performance (`spoken_cadence`), precisão de argumentos em textos expositivos (`argument_precision`) e voz do narrador na prosa (`narrative_voice`). Por fim, registre em `context_reread` como soam voz, humor, emoção e ritmo depois das correções. Reformule se a correção prejudicar a leitura. O verificador confere registros e cobertura obrigatória. Cabe ao leitor identificar riscos e avaliar a solução.

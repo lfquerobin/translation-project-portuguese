@@ -180,6 +180,9 @@ class SetupCLI(unittest.TestCase):
     def test_v11_delivery(self):
         self._quality_delivery("v11")
 
+    def test_v12_delivery(self):
+        self._quality_delivery("v12")
+
     def _quality_delivery(self, version):
         request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
                     delivery="document",formats=["srt"],review="hybrid",post_edit=version,
@@ -224,6 +227,27 @@ class SetupCLI(unittest.TestCase):
                 record.write_text(json.dumps(report),encoding="utf8")
                 check(code,"--evidence",str(record))
             guard["edits"]={"1":dict(criterion="rhythm",gain="Shorter pause",before="Mar Negro",after="Olha o Mar Negro!",recheck="Tone")}
+            if version == "v12":
+                self.assertEqual(plan[-5:-2], ["risk_screen", "speaker_timing", "context_reread"])
+                if not split:
+                    attempt(2)
+                    guard["no_risks"] = "Only rhythm"
+                    attempt(0)
+                    for criterion in ("meaning", "terms", "nuance"):
+                        guard["edits"]["1"]["criterion"] = criterion
+                        attempt(2)
+                    del guard["no_risks"]
+                risk = dict(kinds=["term_specificity"], source_check="Black Sea",
+                            reread="Proper name clear after the imperative")
+                guard["risks"]["1"] = risk
+                if not split:
+                    attempt(0)
+                    for field, invalid in (("reread"," "), ("source_check",None), ("kinds",[]),
+                                           ("kinds",["voice"]), ("kinds",["certainty"]*2)):
+                        value = risk[field]
+                        risk[field] = invalid
+                        attempt(2)
+                        risk[field] = value
             if version == "v11":
                 if not split:
                     attempt(2)

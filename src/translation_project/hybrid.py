@@ -25,15 +25,15 @@ def plan(settings):
             and len({n.strip().casefold() for n in names}) == 3, "three distinct agents")
     depth = ("focused", "standard", "strict").index(settings["review_intensity"]) + 1
     finish = ["consolidation", "technical", "final_review"]
-    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11"):
+    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11", "v12"):
         checks = ["semantic_recheck", "protected_terms", "ambiguity", "figurative_language", "cross_unit"]
         if settings["kind"] == "subtitles":
             checks += ["speakers", "screen_names"]
-        if settings["post_edit"] in ("v7", "v8", "v9", "v10", "v11"):
+        if settings["post_edit"] in ("v7", "v8", "v9", "v10", "v11", "v12"):
             checks += ["oral_delivery", "register_voice", "term_flow"]
             if settings["kind"] == "subtitles":
                 checks += ["compound_names", "syntax_breaks"]
-        if settings["post_edit"] in ("v8", "v9", "v10", "v11"):
+        if settings["post_edit"] in ("v8", "v9", "v10", "v11", "v12"):
             checks += ["humor_timing", "address_equivalence", "title_meaning"]
             kind = settings["kind"]
             if kind == "subtitles":
@@ -47,8 +47,8 @@ def plan(settings):
             else:
                 checks.append("narrative_rhythm")
             checks.append("nuance_recheck")
-        if settings["post_edit"] in ("v9", "v10", "v11"):
-            if settings["post_edit"] in ("v10", "v11"):
+        if settings["post_edit"] in ("v9", "v10", "v11", "v12"):
+            if settings["post_edit"] in ("v10", "v11", "v12"):
                 checks += ["sequence_reading", "quality_gain"]
             else:
                 checks.append("minimal_edits")
@@ -57,6 +57,14 @@ def plan(settings):
                 checks.append("speaker_identity")
             if settings["post_edit"] == "v11":
                 checks += ["action_agent", "action_completion", "term_specificity", "certainty"]
+            elif settings["post_edit"] == "v12":
+                priorities = {"timed_reading": "speaker_timing",
+                              "visual_sequence": "balloon_economy",
+                              "performance_rhythm": "spoken_cadence",
+                              "discourse_flow": "argument_precision",
+                              "narrative_rhythm": "narrative_voice"}
+                checks += ["risk_screen", next(priorities[k] for k in checks if k in priorities),
+                           "context_reread"]
         finish[1:1] = checks
     return dict(intensity=settings["review_intensity"], isolated=True, freeze_before_reviews=True,
                 tasks=[dict(role=k, agent=n, checks=[] if i == 0 else [pair[i-1] for pair in CHECKS[:depth]])
@@ -97,13 +105,15 @@ def template(data, settings, unit, source, draft, final=None):
                           for t in workflow["tasks"][1:]},
                 final=fingerprint(final) if final is not None else None,
                 consolidation="", technical="", final_review=False)
-    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11"):
+    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11", "v12"):
         result["post_edit"] = dict(final=result["final"], checks=dict.fromkeys(workflow["finish"][1:-2], ""),
                                    terms={}, speaker_exceptions={})
         if "syntax_breaks" in result["post_edit"]["checks"]:
             result["post_edit"]["break_exceptions"] = {}
-        if settings["post_edit"] in ("v9", "v10", "v11"):
+        if settings["post_edit"] in ("v9", "v10", "v11", "v12"):
             result["post_edit"]["edits"] = {}
+        if settings["post_edit"] == "v12":
+            result["post_edit"]["risks"] = {}
     return result
 
 
@@ -197,6 +207,24 @@ def _post_edit(expected, report, raw):
                 value = change.get(field)
                 require(isinstance(value, str) and value.strip(), "edit " + field)
             require(change["before"] != change["after"], "unchanged edit")
+    if "risks" in guard:
+        risks = actual.get("risks")
+        require(isinstance(risks, dict), "risks")
+        if not risks:
+            note = actual.get("no_risks")
+            require(isinstance(note, str) and note.strip(), "no_risks")
+        for location, risk in risks.items():
+            require(location.strip() and isinstance(risk, dict), "risk location")
+            kinds = risk.get("kinds")
+            allowed = ("action_agent", "action_completion", "term_specificity", "certainty")
+            require(isinstance(kinds, list) and kinds and all(k in allowed for k in kinds)
+                    and len(kinds) == len(set(kinds)), "risk kinds")
+            for field in ("source_check", "reread"):
+                note = risk.get(field)
+                require(isinstance(note, str) and note.strip(), "risk " + field)
+        for location, change in edits.items():
+            if change["criterion"] in ("meaning", "terms", "nuance"):
+                require(location in risks, "risk missing " + location)
     exceptions = actual["speaker_exceptions"]
     require(isinstance(exceptions, dict) and set(exceptions) == set(guard["speaker_exceptions"]),
             "speaker_exceptions")
@@ -281,7 +309,7 @@ def main():
                 reference = av["read"](args.source) if settings["timing"] == "preserve" else None
                 cues = av["read"](args.final)
                 result = av["audit"](cues, args.profile, source=reference)
-                if settings.get("post_edit") in ("v9", "v10", "v11"):
+                if settings.get("post_edit") in ("v9", "v10", "v11", "v12"):
                     import re
                     for index, cue in enumerate(cues, 1):
                         require(not re.search(r"\[\s*[^\W\d_]\.?\s*\]", cue.text),
