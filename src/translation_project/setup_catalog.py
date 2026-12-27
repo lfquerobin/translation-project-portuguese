@@ -231,3 +231,34 @@ for key, pt, en, label_pt, label_en, choices in (
 LABELS.update({"italics":("Itálico","Italics"),"ask":("Perguntar","Ask"),
                "review":("Revisar a região","Review the region"),"local":("Local","Local"),
                "proposed":("Propor repositório","Propose a repository")})
+
+def review_preset(request, project, values, selected, roles, tr):
+    """Expand shortcuts into existing settings. Never infer a migration."""
+    labels = {
+        "balanced": tr("⭐ Equilibrado — recomendado", "⭐ Balanced — recommended"),
+        "implicit": tr("Fidelidade ao implícito", "Preserve implicit meaning"),
+        "custom": tr("Personalizado", "Custom"),
+    }
+    menu = dict(key="review_profile", options=list(labels), labels=labels, suggestion="custom")
+    # The novel adapter may supply an empty configuration before the first save.
+    fresh = set(project) <= {"convencoes"} and project.get("convencoes", {}) in ({}, {"configuracao": {}})
+    manual = {"review", "post_edit", "agents"}
+    auto = fresh and request.get("scope", "project") == "project" and not (
+        manual.intersection(values) or "review" in selected)
+    name = request.get("review_profile", "balanced" if auto else "custom")
+    if not isinstance(name, str) or name not in labels:
+        raise ValueError("review_profile")
+    if name == "custom":
+        if "review_profile" not in request and values.get("review") == "hybrid":
+            menu["suggestion"] = {"v11plus": "balanced", "v11c": "implicit"}.get(
+                values.get("post_edit"), "custom")
+        return menu, {}
+    menu["suggestion"] = name
+    fixed = dict(review="hybrid", agents="parallel",
+                 post_edit="v11plus" if name == "balanced" else "v11c")
+    for key, value in fixed.items():
+        if request.get("answers", {}).get(key, value) != value:
+            raise ValueError("review_profile / " + key)
+    selected.update(fixed)
+    selected.update(zip(roles, ("translator", "meaning", "literary")))
+    return menu, fixed

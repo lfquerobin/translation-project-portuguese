@@ -41,7 +41,7 @@ def load(folder):
 def test_one(lang,key,letter,engine):
     resolve,compose = engine
     detail = {key:DETAILS[key]} if letter in CUSTOM.get(key, set()) else {}
-    req = dict(profile="light_novel", answers=dict(source_language="ja",target_language="pt-BR",
+    req = dict(profile="light_novel", review_profile="custom", answers=dict(source_language="ja",target_language="pt-BR",
                delivery="text", formats=["md"]), novel={key:letter}, details=detail, confirm=True)
     saved=deepcopy(req)
     result = resolve(req, {}, lang)

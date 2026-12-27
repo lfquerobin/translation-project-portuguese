@@ -151,6 +151,10 @@ def resolve_novel(resolve_base, request, project, lang):
         for bag in ('settings','origins'):
             old.get(bag,{}).pop('naming',None)
             old.get(bag,{}).pop('naming_pattern',None)
+    if why['7.1'] in ('explicit', 'imported'):
+        req.setdefault('review_profile', 'custom')
+    elif req.get('review_profile') in ('balanced', 'implicit'):
+        choices['7.1'], why['7.1'] = 'C', 'explicit'
     result=resolve_base(req,clean,lang)
     if result['settings'].get('review')=='hybrid':
         if why['7.1']=='default':

@@ -4,6 +4,8 @@ Português · [English](#literary-translation-into-portuguese)
 
 Traduza literatura de qualquer idioma para o português. O padrão é o português brasileiro. Para um trecho avulso, basta indicar a tarefa e colar o texto. Para uma obra contínua, mantenha fontes, glossário e revisões em um repositório por obra ou edição.
 
+Em projetos novos, apresente `review_menu` separado do tipo de obra. Recomende **Equilibrado** (V11+). Ofereça **Fidelidade ao implícito** (V11c) para ambiguidades deliberadas e subtexto ou **Personalizado** para ajustes manuais. Na retomada, preserve o que foi salvo. Confirme o plano e atribua os três papéis a agentes independentes antes da revisão híbrida. Os nomes dos papéis por si só não comprovam a revisão.
+
 ## Configurar uma obra
 
 Na [configuração inicial](docs/configuracao.md), reaproveite as decisões da edição e pergunte apenas o que falta. Confira a prévia antes de salvar. No fluxo manual, registre as escolhas em `CONFIG.md`.

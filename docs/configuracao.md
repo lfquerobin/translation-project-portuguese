@@ -243,7 +243,19 @@ Ao aplicar um perfil mais natural, confira o lugar da cena, a modalidade da fala
 
 ## Revisão híbrida
 
-Na entrevista guiada ou avançada, ofereça a V4 como opção de revisão. No modo rápido, aceite o pedido direto. Exemplo de alteração confirmada para uma obra já configurada, com três identificadores distintos.
+Use `review_profile` na raiz do pedido, separado de `profile` (tipo da obra). Apresente as três opções de `review_menu` antes da confirmação. Use `labels` para os nomes e `suggestion` para a sugestão. Dispense a escolha de um número de versão.
+
+| Escolha | Valor no pedido | Quando usar |
+| --- | --- | --- |
+| ⭐ Equilibrado | `balanced` | V11+ recomendada para naturalidade, continuidade e detalhes recorrentes |
+| Fidelidade ao implícito | `implicit` | V11c para subtexto, ambiguidade intencional e vínculos com unidades anteriores |
+| Personalizado | `custom` | Ajuste a revisão manualmente. Selecione híbrida para ver todos os métodos. |
+
+Em uma obra já configurada, simule `{"review_profile":"implicit"}`. Confira `settings`, `review_plan`, pendências e unidades afetadas antes de confirmar. Para revisão final manual, use `{"review_profile":"custom","answers":{"review":"final"}}`.
+
+O padrão Equilibrado vale para projetos novos sem escolha de revisão ou de agentes. Preserve o perfil editorial, escolhas explícitas, importações, rascunhos anteriores e projetos existentes. O modo avançado também mostra os métodos antigos ao configurar a revisão híbrida. Respostas manuais incompatíveis com o perfil escolhido são recusadas. Os dois atalhos gravam a revisão híbrida com agentes paralelos e `post_edit` igual a `v11plus` ou `v11c`. Confirme os identificadores sugeridos ou informe três distintos. Se não houver revisão independente disponível, pause ou combine outro fluxo. Nunca preencha evidências fictícias.
+
+Exemplo manual de revisão híbrida com três identificadores para uma obra já configurada.
 
 
 ```json

@@ -39,7 +39,7 @@ class Utf8CLI(unittest.TestCase):
             request = Path(tmp) / "request.json"
             work = "「月」 · Ação — 夜"
             request.write_text(json.dumps(dict(
-                work=work, edition="1", profile="light_novel", confirm=True,
+                work=work, edition="1", profile="light_novel", review_profile="custom", confirm=True,
                 answers=dict(source_language="ja", target_language="pt-BR",
                              delivery="text", formats=["md"]))), encoding="utf-8")
             result = self.cli(LIB / "configure.py", "--request", request, "--project", project, "--apply")

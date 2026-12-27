@@ -64,7 +64,7 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
 
     _mapping(request, "request")
     _mapping(project, "project")
-    allowed = {"work", "edition", "kind", "source", "scope", "profile", "description", "facts",
+    allowed = {"work", "edition", "kind", "source", "scope", "profile", "review_profile", "description", "facts",
                "answers", "confirm", "import", "mode", "source_language", "target_language"}
     _check(not set(request) - allowed, "request: " + ", ".join(sorted(set(request) - allowed)))
     for name in ("work", "edition"):
@@ -163,6 +163,12 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
     visual_fields = {"sfx", "scenario", "restoration", "lettering", "fonts", "font_family", "layers", "resolution"}
     active = set(fields)
     roles = ("translator", "semantic_reviewer", "literary_reviewer")
+    menu, fixed = c["review_preset"](request, project, values, selected, roles, tr)
+    for key, value in fixed.items():
+        values[key] = value
+        explicit = "review_profile" in request
+        origins[key] = "confirmed" if explicit else "default"
+        provenance[key] = "explicit" if explicit else "default"
     hybrid = values.get("review") == "hybrid"
     if hybrid:
         selected["agents"] = "parallel"
@@ -264,7 +270,7 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         required.add("naming_pattern")
     if values.get("fonts") == "supplied":
         required.add("font_family")
-    if hybrid:
+    if kind and hybrid:
         required.update((*roles, "review_intensity", "review"))
         if values.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11", "v12", "v11plus", "v11c"):
             required.add("post_edit")
@@ -282,6 +288,8 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         blocked.discard("target_language")
     if output == "original" and formats == ["html"] and origins.get("formats") == "default":
         blocked.discard("formats")
+    if fixed:
+        blocked -= {k for k in (*roles, *fixed, "review_intensity") if origins.get(k) == "default"}
     blocked.update(k for problem in conflicts for k in problem["keys"])
     pending = [k for k in fields if k in blocked]
     def label(key, v):
@@ -311,6 +319,10 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
             continue
         if key == "formats" and not output:
             continue
+        if fixed and mode != "advanced" and key in fixed and key not in blocked:
+            continue
+        if key == "post_edit" and mode != "advanced" and request.get("review_profile") != "custom":
+            choices = [v for v in choices if v in ("v11plus", "v11c") or v == values.get(key)]
         if key == "formats":
             choices = options
         if key == "delivery":
@@ -328,6 +340,8 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
     reach = label("units", scope)
     titles = c["TITLES"]
     lines = [tr(f"Perfil {preset} · Escopo {reach}", f"Profile {preset} · Scope {reach}")]
+    if kind and menu["suggestion"] != "custom":
+        lines.append(tr("Perfil de revisão — ", "Review profile — ") + menu["labels"][menu["suggestion"]])
     for origin, heading in states.items():
         pairs = []
         for key in fields:
@@ -340,7 +354,7 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
     if pending:
         lines.append(tr("Em aberto — ", "Pending — ") + ", ".join(titles[k][en] for k in pending))
     lines.extend(v["message"] for v in conflicts)
-    return dict(kind=kind, profile=profile, scope=scope, mode=mode, settings=values, origins=origins,
+    return dict(kind=kind, review_menu=menu, profile=profile, scope=scope, mode=mode, settings=values, origins=origins,
                 provenance={k:provenance[k] for k in values},
                 pending=pending, questions=questions, summary="\n".join(lines), conflicts=conflicts,
                 warnings=warnings)

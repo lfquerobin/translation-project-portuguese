@@ -39,6 +39,34 @@ class SetupCLI(unittest.TestCase):
     def register(self):
         return json.loads(self.path.read_bytes())
 
+    def test_review_shortcuts(self):
+        preview = self.cli(dict(REQUEST, mode="guided", confirm=False), "--save-draft")
+        self.assertEqual(preview["review_menu"]["options"], ["balanced", "implicit", "custom"])
+        self.assertEqual(preview["review_menu"]["suggestion"], "balanced")
+        self.assertEqual(preview["settings"]["post_edit"], "v11plus")
+        self.assertFalse(any(q["key"] == "post_edit" for q in preview["questions"]))
+        result = self.cli({"confirm": True}, "--resume", "--apply")
+        self.assertEqual(result["review_plan"], self.cli()["review_plan"])
+        settings = result["settings"]
+        self.assertEqual(len({settings[k] for k in ("translator", "semantic_reviewer", "literary_reviewer")}), 3)
+        self.cli({"review_profile": "unknown"}, error=True)
+        self.cli({"review_profile": "implicit", "answers": {"agents": "single"}}, error=True)
+        updated = self.cli({"review_profile": "implicit", "confirm": True}, "--apply")
+        self.assertEqual(updated["settings"]["post_edit"], "v11c")
+        self.assertEqual(self.cli()["settings"], updated["settings"])
+
+    def test_legacy_draft_and_manual_review(self):
+        self.cli(REQUEST, "--save-draft")
+        file = self.root / ".config-draft.json"
+        old = json.loads(file.read_bytes())
+        old.pop("review_defaults")
+        file.write_text(json.dumps(old), encoding="utf8")
+        saved = self.cli({"confirm": True}, "--resume", "--apply")
+        self.assertEqual(saved["settings"]["review"], "final")
+        self.assertNotIn("post_edit", self.cli()["settings"])
+        custom = self.cli({"review_profile": "custom", "answers": {"review": "hybrid"}, "mode": "guided"})
+        self.assertIn("v7", next(q for q in custom["questions"] if q["key"] == "post_edit")["options"])
+
     def test_preview_and_confirmation(self):
         self.assertFalse(self.cli(REQUEST)['applied'])
         self.cli(dict(REQUEST,confirm=False),"--apply",error=True)

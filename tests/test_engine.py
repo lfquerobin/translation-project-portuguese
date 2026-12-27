@@ -18,6 +18,8 @@ def manga(**kw):
 class Preferences(unittest.TestCase):
     def test_bilingual(self):
         pt, en = (resolve({}, {}, lang) for lang in ("pt", "en"))
+        self.assertNotIn("translator", pt["pending"])
+        self.assertFalse(pt["conflicts"])
         self.assertEqual(pt["questions"][0]["key"], "kind")
         self.assertIn("obra", pt["questions"][0]["prompt"])
         self.assertIn("work", en["questions"][0]["prompt"])
@@ -32,7 +34,8 @@ class Preferences(unittest.TestCase):
             with self.subTest(name=name):
                 result = resolve({"profile": name}, {})
                 self.assertEqual(result["kind"], name)
-                self.assertEqual(result["settings"]["review"], "final")
+                self.assertEqual(result["settings"]["review"], "hybrid")
+                self.assertEqual(result["settings"]["post_edit"], "v11plus")
                 self.assertEqual("verse" in result["settings"], name == "poetry")
                 self.assertEqual("timing" in result["settings"], name == "subtitles")
         custom = resolve({"kind": "poetry", "profile": "editorial"}, {})

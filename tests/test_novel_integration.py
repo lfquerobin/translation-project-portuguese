@@ -10,7 +10,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 LIB=ROOT/'src/translation_project'
 CAT=runpy.run_path(str(LIB/'novel_catalog.py'))
-BASE={'work':'Night','edition':'1','profile':'light_novel','answers':{
+BASE={'work':'Night','edition':'1','profile':'light_novel','review_profile':'custom','answers':{
     'source_language':'ja','target_language':'pt-BR','delivery':'text','formats':['md']},
     'confirm':True}
 
@@ -46,6 +46,26 @@ class NovelIntegration(unittest.TestCase):
     def hybrid(self, **options):
         return dict(BASE,answers=dict(BASE['answers'],review='hybrid',agents='parallel',
                     translator='A',semantic_reviewer='B',literary_reviewer='C',**options))
+
+    def test_default_requires_evidence(self):
+        request = dict(BASE)
+        del request['review_profile']
+        preview = self.configure(request, '--apply')
+        self.assertEqual(preview['novel']['7.1'], 'C')
+        self.assertEqual(preview['settings']['post_edit'], 'v11plus')
+        self.assertIn('V4: --source --draft --evidence', self.compose(code=1)['blockers'])
+        self.compose('--out', self.out, code=2)
+        self.assertFalse(self.out.exists())
+
+    def test_named_review_and_agent_choice(self):
+        request = dict(BASE, novel={'7.1':'A'})
+        del request['review_profile']
+        self.assertEqual(self.configure(request, '--apply')['settings']['review'], 'final')
+        self.configure(dict(review_profile='implicit', novel={'7.1':'A'}), code=2)
+        result = self.configure(dict(review_profile='implicit', confirm=True), '--apply')
+        self.assertEqual(result['novel']['7.1'], 'C')
+        self.assertEqual(result['settings']['post_edit'], 'v11c')
+        self.assertEqual(self.cli('configure')['settings'], result['settings'])
 
     def test_post_edit_export(self):
         req=self.hybrid(post_edit='v6')

@@ -20,6 +20,8 @@ Ao iniciar um mangá, consulte [as 60 escolhas](docs/manga-setup.md) com `manga 
 
 Para light novels, use o [catálogo de 31 perguntas](docs/light-novel.md). Faça a simulação a partir de `novel --menu` e da configuração efetiva. Preserve as letras e estrelas. Aplique cada escolha relevante ao preparar o texto. Se faltar a alternativa escolhida, solicite a decisão ou produza uma variante fiel antes da entrega. Não alegue que o compositor fez uma tradução autônoma.
 
+Em projetos novos, apresente `review_menu` separado do tipo de obra. Recomende **Equilibrado** (V11+). Ofereça **Fidelidade ao implícito** (V11c) para ambiguidades deliberadas e subtexto ou **Personalizado** para ajustes manuais. Na retomada, preserve o que foi salvo. Confirme o plano e atribua os três papéis a agentes independentes antes da revisão híbrida. Os nomes dos papéis por si só não comprovam a revisão.
+
 Para um novo projeto, siga a [configuração inicial](docs/configuracao.md) antes da primeira unidade. Recupere primeiro as preferências existentes. Ofereça o modo rápido, o personalizado, a importação seletiva ou uma descrição livre. Pergunte somente o que faltar. Mostre resumo, origens e consequências antes de salvar. Trate uma exceção pontual como local. Na retomada e na delegação, aplique as escolhas vigentes da unidade sem expor material futuro. Reavalie os itens afetados antes de liberar a entrega. Preserve as dez passagens, a revisão final e a integridade da arte em qualquer perfil.
 
 ## Criar um projeto

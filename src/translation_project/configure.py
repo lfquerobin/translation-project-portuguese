@@ -196,6 +196,8 @@ def run(args):
         stored = parse(saved)
         require(stored.get("base") == digest and stored.get("manual") == args.manual, "outdated draft")
         req = stored["request"]
+        if "review_defaults" not in stored:
+            req.setdefault("review_profile", "custom")
     if args.request:
         incoming = parse(args.request.read_bytes())
         for key in ("answers","facts","novel","details","manga","manga_details"):
@@ -268,7 +270,7 @@ def run(args):
         require(not args.sheet and not args.output, "draft cannot export")
         root.mkdir(parents=True, exist_ok=True)
         req.pop("confirm", None)
-        commit({draft:(saved,dump(dict(base=digest, request=req, manual=args.manual)).encode())})
+        commit({draft:(saved,dump(dict(base=digest, request=req, manual=args.manual, review_defaults=1)).encode())})
         result["draft"] = True
         return result
     require(bool(args.sheet) == bool(args.output), "--sheet and --output together")
