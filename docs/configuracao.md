@@ -289,3 +289,9 @@ Escolha revisão híbrida e `post_edit: v8`. Mantenha os controles V7. Registre 
 - Em `title_meaning`, liste os fatos dos títulos e cartelas antes da condensação e confira cada um na entrega.
 - Use `timed_reading` para simultaneidade e tempo de revelação, `visual_sequence` para quadros, leituras gráficas e viradas de página, `performance_rhythm` para respiração e pulsação, `discourse_flow` para ligações lógicas ou `narrative_rhythm` para andamento, repetições e ponto de vista.
 - Termine com `nuance_recheck`. Após a leitura oral, coteje as falas reformuladas com a fonte. Recupere sujeitos implícitos, ambiguidades, negativas e intensidade perdidos. Repita após qualquer alteração.
+
+## Conferência V9
+
+Escolha revisão híbrida e `post_edit: v9`. Mantenha os controles V8. Congele a redação antes das leituras independentes. Preserve falas adequadas e recuse mudanças de mera preferência. Em `post_edit.edits`, registre cada alteração por localização com problema, antes, depois e reconferência nos campos `problem`, `before`, `after` e `recheck`. Se nada mudou, use um mapa vazio e justifique em `post_edit.unchanged`.
+
+Documente a intervenção mínima em `minimal_edits`, compare o peso emocional na cena em `emotional_force` e confira sentido, voz, ritmo e implícitos em `regression_check`. Desfaça alterações com prejuízo maior que o ganho. Em legendas, confira `speaker_identity` entre todos os presentes. Evite siglas ambíguas. A CLI de legendas rejeita iniciais isoladas como [M.] ou [M]. Confira manualmente siglas maiores. O verificador confere a estrutura do registro. Compare sua cobertura com as alterações reais.
