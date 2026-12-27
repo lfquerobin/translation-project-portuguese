@@ -61,6 +61,16 @@ A montagem produz provas. Abra `compare.html` junto dos PNGs e confira em `layou
 
 ## Verificar a entrega
 
+### Prova visual de Liberta
+
+Nos capítulos 1 e 2, o guia 1.5.0 produziu os mesmos oito PNGs que o guia 1.4.0. O resultado também coincidiu com as versões correspondentes da skill, 1.18.0 e 1.12.2. A comparação percorreu 20.584.960 posições de pixel em oito páginas de 1.360 × 1.892. Nenhum pixel diferiu entre versões. As 64 regiões incluíam 16 onomatopeias aplicadas à arte.
+
+A ficha histórica não estava disponível. Usamos a mesma ficha reconstruída, com redação, máscaras e bases de restauração comuns. O teste mede a estabilidade da composição nessas condições. A edição diagramada à mão serviu como referência separada.
+
+Ao conferir páginas semelhantes, amplie os balões menores e examine os contornos sobre a retícula. No capítulo 1, a fonte do grito da página 2 ficou densa nas duas versões. Na página 4, uma pergunta curta ficou com corpo de 15 px e pode exigir ampliação no celular. Compare também a ênfase de cada linha com a edição de referência.
+
+### Conferência dos arquivos
+
 Registre em `delivery` na raiz da ficha o modo e os formatos combinados antes de montar. Use `method` igual a `local`. Para páginas em PNG e capítulo em CBZ, use o seguinte campo no lugar da escolha anterior.
 
 ```json
