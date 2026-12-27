@@ -140,6 +140,27 @@ class SetupCLI(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(),legacy)
         self.assertEqual(self.md.read_bytes(),saved)
 
+    def test_v8_modalities(self):
+        import runpy
+        plan=runpy.run_path(str(SCRIPT.with_name('hybrid.py')))['plan']
+        args=dict(review='hybrid',agents='parallel',translator='t',semantic_reviewer='s',
+                  literary_reviewer='l',review_intensity='strict')
+        for kind,step in [('manga','visual_sequence'),('web_novel','narrative_rhythm'),
+                          ('subtitles','timed_reading'),('poetry','performance_rhythm'),
+                          ('document','discourse_flow')]:
+            before=plan(dict(args,kind=kind,post_edit='v7'))['finish']
+            after=plan(dict(args,kind=kind,post_edit='v8'))['finish']
+            self.assertEqual(after,before[:-2]+['humor_timing','address_equivalence',
+                             'title_meaning',step,'nuance_recheck']+before[-2:])
+
+    def test_v8_configuration(self):
+        request=dict(REQUEST,answers=dict(source_language="ja",target_language="pt-BR",
+                     review="hybrid",post_edit="v8",translator="T",semantic_reviewer="S",
+                     literary_reviewer="L",delivery="text",formats=["txt"]),profile="web_novel")
+        setup=self.cli(request,"--apply")
+        self.assertEqual(setup["review_plan"],self.cli()["review_plan"])
+        self.assertIn("nuance_recheck",setup["review_plan"]["finish"])
+
     def test_v7_boundaries(self):
         import runpy
         from types import SimpleNamespace

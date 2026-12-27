@@ -279,3 +279,13 @@ Após o cotejo semântico, releia em sequência a fala anterior, a réplica e a 
 Para ASS, SRT e VTT, liste os nomes compostos na contagem de `terms`. Em `compound_names`, registre as expressões conferidas. Em `syntax_breaks`, valide as linhas reais no tempo de exibição. Prefira a fronteira entre orações. Mantenha o artigo junto ao nome, a preposição junto ao complemento, o auxiliar junto ao verbo e o número junto à unidade. Não misture turnos.
 
 A prévia de `hybrid.py --final` informa `break_alerts` por evento e linha, ambos a partir de 1. As regras de palavras funcionais são específicas do português. As demais usam pistas gráficas e podem produzir falsos positivos. Corrija a quebra ou documente cada exceção em `post_edit.break_exceptions`, por exemplo `{"8.1":"Dois nomes em turnos diferentes."}`. Uma expressão cadastrada em `terms` partida entre linhas do mesmo evento impede a entrega mesmo com justificativa. O verificador não avalia sozinho a atuação, a intenção nem o contexto.
+
+## Conferência V8
+
+Escolha revisão híbrida e `post_edit: v8`. Mantenha os controles V7. Registre em `post_edit.checks` os exemplos por unidade e explique ausências. O verificador exige evidências e os revisores julgam o sentido.
+
+- Em `humor_timing`, localize preparação e desfecho. Preserve o duplo sentido até a revelação.
+- Em `address_equivalence`, confira distância social e compromisso. Evite duplicar um único honorífico.
+- Em `title_meaning`, liste os fatos dos títulos e cartelas antes da condensação e confira cada um na entrega.
+- Use `timed_reading` para simultaneidade e tempo de revelação, `visual_sequence` para quadros, leituras gráficas e viradas de página, `performance_rhythm` para respiração e pulsação, `discourse_flow` para ligações lógicas ou `narrative_rhythm` para andamento, repetições e ponto de vista.
+- Termine com `nuance_recheck`. Após a leitura oral, coteje as falas reformuladas com a fonte. Recupere sujeitos implícitos, ambiguidades, negativas e intensidade perdidos. Repita após qualquer alteração.

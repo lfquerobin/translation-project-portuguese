@@ -25,14 +25,28 @@ def plan(settings):
             and len({n.strip().casefold() for n in names}) == 3, "three distinct agents")
     depth = ("focused", "standard", "strict").index(settings["review_intensity"]) + 1
     finish = ["consolidation", "technical", "final_review"]
-    if settings.get("post_edit") in ("v6", "v7"):
+    if settings.get("post_edit") in ("v6", "v7", "v8"):
         checks = ["semantic_recheck", "protected_terms", "ambiguity", "figurative_language", "cross_unit"]
         if settings["kind"] == "subtitles":
             checks += ["speakers", "screen_names"]
-        if settings["post_edit"] == "v7":
+        if settings["post_edit"] in ("v7", "v8"):
             checks += ["oral_delivery", "register_voice", "term_flow"]
             if settings["kind"] == "subtitles":
                 checks += ["compound_names", "syntax_breaks"]
+        if settings["post_edit"] == "v8":
+            checks += ["humor_timing", "address_equivalence", "title_meaning"]
+            kind = settings["kind"]
+            if kind == "subtitles":
+                checks.append("timed_reading")
+            elif kind in ("comic", "manga", "webtoon", "image", "illustrated"):
+                checks.append("visual_sequence")
+            elif kind in ("poetry", "play", "dialogue"):
+                checks.append("performance_rhythm")
+            elif kind in ("document", "essay", "custom"):
+                checks.append("discourse_flow")
+            else:
+                checks.append("narrative_rhythm")
+            checks.append("nuance_recheck")
         finish[1:1] = checks
     return dict(intensity=settings["review_intensity"], isolated=True, freeze_before_reviews=True,
                 tasks=[dict(role=k, agent=n, checks=[] if i == 0 else [pair[i-1] for pair in CHECKS[:depth]])
@@ -73,7 +87,7 @@ def template(data, settings, unit, source, draft, final=None):
                           for t in workflow["tasks"][1:]},
                 final=fingerprint(final) if final is not None else None,
                 consolidation="", technical="", final_review=False)
-    if settings.get("post_edit") in ("v6", "v7"):
+    if settings.get("post_edit") in ("v6", "v7", "v8"):
         result["post_edit"] = dict(final=result["final"], checks=dict.fromkeys(workflow["finish"][1:-2], ""),
                                    terms={}, speaker_exceptions={})
         if "syntax_breaks" in result["post_edit"]["checks"]:
