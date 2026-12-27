@@ -320,3 +320,19 @@ Escolha revisão híbrida e `post_edit: v12`. Mantenha a V10 e faça a triagem d
 Preencha `post_edit.risks` por localização, usando os mesmos IDs das edições. Inclua as mudanças classificadas como `meaning`, `terms` ou `nuance` e qualquer outro ponto com risco. Em cada registro, liste em `kinds` os tipos pertinentes entre `action_agent`, `action_completion`, `term_specificity` e `certainty`. Registre em `source_check` a pista da fonte e em `reread` o resultado de reler a solução com as falas vizinhas. Preserve o que o original deixa em aberto. Sem riscos, justifique o mapa vazio em `post_edit.no_risks`. A ausência de edições continua exigindo `unchanged` separadamente.
 
 A configuração escolhe uma prioridade conforme a modalidade. Confira locutores e leitura simultânea nas legendas (`speaker_timing`), concisão dos balões e viradas em sequências visuais (`balloon_economy`), cadência na performance (`spoken_cadence`), precisão de argumentos em textos expositivos (`argument_precision`) e voz do narrador na prosa (`narrative_voice`). Por fim, registre em `context_reread` como soam voz, humor, emoção e ritmo depois das correções. Reformule se a correção prejudicar a leitura. O verificador confere registros e cobertura obrigatória. Cabe ao leitor identificar riscos e avaliar a solução.
+
+## Conferência V11plus
+
+Escolha revisão híbrida e `post_edit: v11plus`. Mantenha toda a V11, inclusive as quatro conferências na sequência inteira e `source_check` em cada emenda. Use também o diagnóstico da V12 (`risk_screen`, prioridade da modalidade, `risks` ou mapa vazio com `no_risks`, e `context_reread`). Examine inclusive trechos intactos. Um risco pede cotejo e releitura. Se a redação funcionar, mantenha-a. Sem emendas, registre `edits: {}` e justifique em `unchanged`.
+
+Em `post_edit.checks.narrative_recurrence`, compare o título, as pistas e os ecos distantes de imagens, falas e motivos no original e na tradução. Use só a unidade atual e o contexto anterior autorizado. Leia a primeira ocorrência antes de reler a retomada. Confira se o leitor reconhece o vínculo no momento certo e se uma variação preserva a mudança de sentido sem adiantar a revelação.
+
+Em `post_edit.recurrences`, identifique cada vínculo pela localização atual. Dê pelo menos duas referências distintas em `references`, incluindo a retomada. Justifique em `reason` a decisão de preservar (`preserve`) ou variar (`vary`) a formulação. O mapa pode conter uma entrada como esta.
+
+```json
+{"C4 §90": {"references": ["C4 título", "C4 §90"], "decision": "preserve", "reason": "A chave volta no fecho e só então revela o segundo sentido do título."}}
+```
+
+Sem recorrências, deixe o mapa vazio e explique em `post_edit.no_recurrences` o que conferiu e por que não há vínculos. O verificador confere a estrutura. Cabe ao leitor conferir as referências e o efeito literário.
+
+Repita a localização usada como chave entre as referências, com a mesma grafia. Use `no_risks` e `no_recurrences` somente quando o mapa correspondente estiver vazio.

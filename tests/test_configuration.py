@@ -180,6 +180,9 @@ class SetupCLI(unittest.TestCase):
     def test_v11_delivery(self):
         self._quality_delivery("v11")
 
+    def test_v11plus_delivery(self):
+        self._quality_delivery("v11plus")
+
     def test_v12_delivery(self):
         self._quality_delivery("v12")
 
@@ -197,7 +200,7 @@ class SetupCLI(unittest.TestCase):
         self.assertNotIn('minimal_edits',plan)
         semantic = ("action_agent", "action_completion", "term_specificity", "certainty")
         for field in semantic:
-            if version == "v11":
+            if version in ("v11", "v11plus"):
                 self.assertGreater(plan.index(field), plan.index("regression_check"))
             else:
                 self.assertNotIn(field, plan)
@@ -227,7 +230,33 @@ class SetupCLI(unittest.TestCase):
                 record.write_text(json.dumps(report),encoding="utf8")
                 check(code,"--evidence",str(record))
             guard["edits"]={"1":dict(criterion="rhythm",gain="Shorter pause",before="Mar Negro",after="Olha o Mar Negro!",recheck="Tone")}
-            if version == "v12":
+            if version == "v11plus":
+                self.assertIn("narrative_recurrence", plan)
+                guard["edits"]["1"]["source_check"] = "Place name retained"
+                if not split:
+                    guard["no_risks"] = "Only rhythm"
+                    attempt(2)
+                    guard["no_recurrences"] = "No earlier occurrence in the available scene"
+                    attempt(0)
+                    link = dict(references=["E1 title", "E1 cue 1"], decision="preserve",
+                                reason="The place name echoes the title")
+                    guard["recurrences"]["E1 cue 1"] = link
+                    attempt(2)
+                    del guard["no_recurrences"]
+                    attempt(0)
+                    link.update(decision="vary", reason="The spoken form abbreviates the full title")
+                    attempt(0)
+                    for field, invalid in (("references", ["E1 title", "E1 cue 2"]),
+                                           ("references", ["E1 cue 1"]), ("references", ["E1 cue 1", " E1 cue 1 "]),
+                                           ("references", ["a", " "]), ("decision", "edit"), ("reason", "")):
+                        value = link[field]
+                        link[field] = invalid
+                        attempt(2)
+                        link[field] = value
+                    del guard["no_risks"]
+            else:
+                self.assertNotIn("recurrences", guard)
+            if version in ("v12", "v11plus"):
                 self.assertEqual(plan[-5:-2], ["risk_screen", "speaker_timing", "context_reread"])
                 if not split:
                     attempt(2)
@@ -242,13 +271,18 @@ class SetupCLI(unittest.TestCase):
                 guard["risks"]["1"] = risk
                 if not split:
                     attempt(0)
+                    if version == "v11plus":
+                        guard["no_risks"] = "Only rhythm"
+                        attempt(2)
+                        del guard["no_risks"]
                     for field, invalid in (("reread"," "), ("source_check",None), ("kinds",[]),
                                            ("kinds",["voice"]), ("kinds",["certainty"]*2)):
                         value = risk[field]
                         risk[field] = invalid
                         attempt(2)
                         risk[field] = value
-            if version == "v11":
+            if version in ("v11", "v11plus"):
+                guard["edits"]["1"].pop("source_check", None)
                 if not split:
                     attempt(2)
                     for invalid in ("  ", False):
@@ -271,7 +305,7 @@ class SetupCLI(unittest.TestCase):
                 attempt(2)
                 guard["unchanged"]="Unchanged wording"
                 attempt(0)
-                if version == "v11":
+                if version in ("v11", "v11plus"):
                     for field in semantic:
                         note = guard["checks"].pop(field)
                         attempt(2)
