@@ -149,6 +149,10 @@ def project_sheet(path, settings, report=None):
             book.pop("layerDetail", None)
     book["preferences"] = {k: settings[k] for k in (
         "uncertain_art","font_family","reading_order","sfx","scenario","restoration","lettering","fonts","resolution","layers") if k in settings}
+    if settings.get("review") == "hybrid":
+        book["review_plan"] = runpy.run_path(str(Path(__file__).with_name("hybrid.py")))["plan"](settings)
+    else:
+        book.pop("review_plan", None)
     return dump(book).encode()
 
 
@@ -244,6 +248,9 @@ def run(args):
             data[name] = value
         result[field] = value
     settings = result["settings"]
+    if settings.get("review") == "hybrid" and not result["pending"]:
+        hybrid = runpy.run_path(str(Path(__file__).with_name("hybrid.py")))
+        result["review_plan"] = hybrid["plan"](settings)
     previous = config.get("settings", {})
     result.update(base=digest, applied=False, revision=current, scope=scope, unit=unit,
                   impact=impact(source["convencoes"].get("configuracao", {}).get("settings", {}), settings))
@@ -311,6 +318,8 @@ def run(args):
             detail = "mg:detail:"+name[3:]
             if name.startswith("mg:") and detail in settings:
                 changed[detail] = settings[detail]
+        if settings.get("review") == "hybrid" and previous.get("review") != "hybrid":
+            changed["agents"] = settings["agents"]
         if changed:
             overrides[key] = {"settings":changed, "origins":{k:result["origins"][k] for k in changed}}
         else:

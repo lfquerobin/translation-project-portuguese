@@ -121,6 +121,8 @@ def main(argv=None):
                 require("manga" in setup and not setup["pending"] and not setup["conflicts"],
                         str([setup["pending"],setup["conflicts"]])+" manga setup required")
                 result={"summary":setup["summary"]}
+                if "review_plan" in setup:
+                    result["review_plan"]=setup["review_plan"]
                 book=json.loads(cfg["project_sheet"](a.sheet,setup["settings"],result))
                 if a.preview and not result["blockers"]:
                     preview(a.sheet,book,a.page,a.preview)

@@ -123,6 +123,56 @@ class SetupCLI(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(),raw)
         self.assertEqual(self.cli(None,"--manual")["settings"]["formats"],["cbz"])
 
+    def test_manual_hybrid_manga(self):
+        self.root.mkdir()
+        legacy=b'{"schema":1,"obra":"Book","versao":"E1","idioma":"pt-BR","custom":true}'
+        self.path.write_bytes(legacy)
+        request=dict(REQUEST,work="Book",answers=dict(REQUEST["answers"],review="hybrid",
+                     translator="T",semantic_reviewer="S",literary_reviewer="L"))
+        setup=self.cli(request,"--manual","--apply")
+        self.assertEqual(setup["review_plan"]["intensity"],"standard")
+        sheet=self.dir/"page.json"
+        sheet.write_bytes(b'{"pages":[{"image":"page.png"}]}')
+        target=self.dir/"proof.json"
+        saved=self.md.read_bytes()
+        self.cli(None,"--manual","--sheet",str(sheet),"--output",str(target),"--apply")
+        self.assertEqual(json.loads(target.read_bytes())["review_plan"],setup["review_plan"])
+        self.assertEqual(self.path.read_bytes(),legacy)
+        self.assertEqual(self.md.read_bytes(),saved)
+
+    def test_hybrid_subtitle_delivery(self):
+        request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
+                    delivery="document",formats=["srt"],review="hybrid",review_intensity="focused",
+                    translator="T",semantic_reviewer="S",literary_reviewer="L"))
+        self.cli(request,"--apply")
+        source,draft,final,record=[self.dir/n for n in ("en.srt","pt.draft","pt.srt","proof.json")]
+        timing=b"1\n00:00:01,000 --> 00:00:03,000\n"
+        source.write_bytes(timing+b"Come here!\n")
+        draft.write_bytes(timing+"Venha aqui!\n".encode())
+        final.write_bytes(timing+"Vem cá!\n".encode())
+        cmd=[sys.executable,"-IBS",str(SCRIPT.with_name("hybrid.py")),"--project",str(self.root),
+             "--unit","E1","--source",str(source),"--draft",str(draft),"--final",str(final),"--profile","anime"]
+        def check(code):
+            p=subprocess.run(cmd,capture_output=True)
+            self.assertEqual(p.returncode,code,p.stderr)
+            if not code:
+                return json.loads(p.stdout)
+        report=check(0)["evidence"]
+        for row in report["readings"].values():
+            self.assertEqual(len(row["findings"]),1)
+            for key in row["findings"]:
+                row["findings"][key]="Informal invitation"
+        report.update(technical="Timing checked",consolidation="Shorter invitation",final_review=True)
+        record.write_text(json.dumps(report),encoding="utf8")
+        cmd.extend(["--evidence",str(record)])
+        self.assertTrue(check(0)["verified"])
+        report["readings"]["semantic_reviewer"]["agent"]="L"
+        record.write_text(json.dumps(report),encoding="utf8")
+        check(2)
+        del cmd[-2:]
+        final.write_bytes(final.read_bytes().replace(b"03,000",b"04,000"))
+        check(2)
+
     def test_sheet(self):
         source=self.dir/"original.json"
         target=self.dir/"new.json"

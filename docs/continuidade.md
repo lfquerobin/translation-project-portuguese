@@ -2,7 +2,7 @@
 
 ## V4 híbrida
 
-Use este modo quando solicitado. Preserve a ordem das fontes, as dez passagens pertinentes e a revisão final. Cada unidade recebe uma redação e duas leituras separadas. Em testes de trechos avulsos, congele cada redação após o cotejo individual e trate as leituras externas como uma rodada editorial sobre cópias privadas.
+Use este modo quando solicitado ou confirmado na [configuração da unidade](configuracao.md#revisão-híbrida). Preserve a ordem das fontes, as dez passagens pertinentes e a revisão final. Cada unidade recebe uma redação e duas leituras separadas. Em testes de trechos avulsos, congele cada redação após o cotejo individual e trate as leituras externas como uma rodada editorial sobre cópias privadas.
 
 1. **Redação.** Use apenas a fonte liberada, as decisões anteriores autorizadas e os limites da entrega. Escreva pela voz e pela cena, sem tentar prever preferências do revisor. Na primeira leitura em português, teste fala e resposta em voz alta. Preserve a primeira solução natural e fiel. Congele a redação e identifique a versão antes de abrir os itens seguintes.
 2. **Sentido.** Um revisor confronta a cópia inteira com a fonte. Use o roteiro abaixo para localizar omissões, erros de agente, tempo, negação, referentes, números, termos e revelações antecipadas. Aponte o fragmento que comprova cada problema.

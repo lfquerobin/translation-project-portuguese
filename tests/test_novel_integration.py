@@ -43,6 +43,73 @@ class NovelIntegration(unittest.TestCase):
         self.sheet.write_text(json.dumps(self.chapter),encoding='utf-8')
         return self.cli('novel','--chapter',self.sheet,*args,code=code)
 
+    def hybrid(self, **options):
+        return dict(BASE,answers=dict(BASE['answers'],review='hybrid',agents='parallel',
+                    translator='A',semantic_reviewer='B',literary_reviewer='C',**options))
+
+    def test_hybrid_interview(self):
+        req=self.hybrid()
+        del req['answers']['translator']
+        self.assertIn('translator',self.configure(req)['pending'])
+        self.configure(req,'--apply',code=2)
+        req['answers']['translator']=' b '
+        self.configure(req,'--apply',code=2)
+        req['answers'].update(translator='T',agents='single')
+        self.configure(req,'--apply',code=2)
+        self.assertFalse(self.project.exists())
+
+    def test_hybrid_delivery(self):
+        source,draft,record=[self.root/n for n in ('ja.txt','translation.md','checks.json')]
+        source.write_bytes('やあ！'.encode())
+        draft.write_bytes('Oi!'.encode())
+        req=self.hybrid(review_intensity='strict')
+        req['answers']['dialogue']='dash'
+        result=self.configure(req,'--apply')
+        self.assertEqual(result['review_plan'],self.cli('configure')['review_plan'])
+        args=['--source',source,'--draft',draft]
+        proof=self.compose(*args,code=1)
+        self.assertFalse(proof['scope']['advance'])
+        self.assertEqual([t['agent'] for t in proof['decisions']['7.1']['tasks']],list('ABC'))
+        self.compose('--out',self.out,code=2)
+        self.assertFalse(self.out.exists())
+        evidence=proof['evidence']
+        evidence.update(technical='Markdown checked',consolidation='Keep greeting',final_review=True)
+        args+=['--evidence',record,'--out',self.out]
+        def save():
+            record.write_text(json.dumps(evidence),encoding='utf8')
+        save()
+        self.compose(*args,code=2)
+        for row in evidence['readings'].values():
+            self.assertEqual(len(row['findings']),3)
+            for key in row['findings']:
+                row['findings'][key]='Short informal greeting preserved'
+        save()
+        self.chapter['unit']='C02'
+        self.compose(*args,code=2)
+        self.chapter['unit']='C01'
+        self.chapter['blocks'][0]['text']='Olá!'
+        self.compose(*args,code=2)
+        self.chapter['blocks'][0]['text']='Oi!'
+        draft.write_bytes(b'changed')
+        self.compose(*args,code=2)
+        draft.write_bytes('Oi!'.encode())
+        self.assertFalse(self.out.exists())
+        path=Path(self.compose(*args)['written'])
+        self.assertIn('— Oi!',path.read_text(encoding='utf8'))
+        self.assertEqual(path.read_bytes(),proof['markdown'].encode())
+
+    def test_hybrid_legacy_scope(self):
+        self.configure(BASE,'--apply')
+        saved=self.cli('configure')['settings']
+        self.assertNotIn('translator',saved)
+        self.configure(dict(scope='chapter',unit='C01',confirm=True,
+                            answers=self.hybrid()['answers']),'--apply')
+        self.compose('--out',self.out,code=2)
+        self.compose('--scope','chapter','--unit','C01',code=1)
+        self.cli('configure','--rollback','1','--apply')
+        self.assertEqual(saved,self.cli('configure')['settings'])
+        self.compose('--out',self.out)
+
     def test_menu_and_export(self):
         cfg=self.configure(dict(BASE,mode='advanced'),'--apply')
         self.assertEqual(len(cfg['novel']),31)

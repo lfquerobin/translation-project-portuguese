@@ -162,6 +162,12 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         selected["formats"] = ["html"]
     visual_fields = {"sfx", "scenario", "restoration", "lettering", "fonts", "font_family", "layers", "resolution"}
     active = set(fields)
+    roles = ("translator", "semantic_reviewer", "literary_reviewer")
+    hybrid = values.get("review") == "hybrid"
+    if hybrid:
+        selected["agents"] = "parallel"
+    else:
+        active.difference_update((*roles, "review_intensity"))
     if not localized:
         active.discard("uncertain_art")
     if is_visual and output != "document":
@@ -256,6 +262,13 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         required.add("naming_pattern")
     if values.get("fonts") == "supplied":
         required.add("font_family")
+    if hybrid:
+        required.update((*roles, "review_intensity", "review"))
+        if values.get("agents") != "parallel":
+            conflict(["agents"], "A V4 exige agentes em paralelo.", "V4 requires parallel agents.")
+        assigned = [values[k].casefold() for k in roles if k in values]
+        if len(set(assigned)) != len(assigned):
+            conflict(list(roles), "Escolha três agentes distintos.", "Choose three distinct agents.")
     if values.get("agents") in ("parallel", "assisted"):
         required.add("agents")
     if values.get("restoration") == "manual":

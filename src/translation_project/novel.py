@@ -137,6 +137,8 @@ def main(argv=None):
     parser.add_argument('--manual',action='store_true')
     parser.add_argument('--lang',choices=('pt','en'),default=LANG)
     parser.add_argument('--chapter',type=Path)
+    for option in ('--source','--draft','--evidence'):
+        parser.add_argument(option,type=Path)
     parser.add_argument('--menu',action='store_true')
     parser.add_argument('--scope',choices=('project','volume','chapter','page','task'),default='project')
     parser.add_argument('--unit')
@@ -177,6 +179,22 @@ def main(argv=None):
                             for k in current['overrides']), 'select the saved exception explicitly')
         proof=compose(dict(novel=choices,details=details),chapter)
         proof['revision']=current['revision']
+        hybrid=module('hybrid')
+        unit=proof['scope']['unit']
+        effective=hybrid['effective'](current,unit,chapter.get('volume'))
+        if effective.get('review')=='hybrid' or settings.get('review')=='hybrid':
+            require(settings==effective,'select the saved V4 scope')
+            workflow=hybrid['plan'](settings)
+            proof['decisions']['7.1']=dict(workflow,tasks=[dict(t,unit=unit) for t in workflow['tasks']])
+            if args.source and args.draft:
+                expected=hybrid['template'](data,settings,unit,args.source.read_bytes(),
+                                            args.draft.read_bytes(),proof['markdown'].encode())
+                proof['evidence']=expected
+                if args.evidence:
+                    hybrid['verify'](expected,cfg['parse'](args.evidence.read_bytes()))
+            if not (args.source and args.draft and args.evidence):
+                proof['scope']['advance']=False
+                proof['blockers'].append('V4: --source --draft --evidence')
         if args.out:
             require('md' in settings['formats'], 'Markdown output not requested')
             require(cfg['read'](path)==raw,'configuration changed')

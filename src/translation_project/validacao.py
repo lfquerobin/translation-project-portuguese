@@ -136,6 +136,7 @@ def verificar_projeto(dados, raiz, *, unidade=None, volume=None, conferir_vistas
         validar_vozes(vozes, dados)
     for item in dados.get("ocorrencias", []):
         ocorrencias.setdefault(item["unidade"], []).append(item)
+    from .hybrid import registered
     fontes = {u["id"]: u["fontes"] for u in dados["unidades"]}
     tipos = {u["id"]: u.get("tipo") for u in dados["unidades"]}
     for item in status["unidades"]:
@@ -155,6 +156,11 @@ def verificar_projeto(dados, raiz, *, unidade=None, volume=None, conferir_vistas
         if not caminho.is_file():
             reportar("ARQUIVO_AUSENTE", "erro", "Arquivo da unidade ausente.")
             continue
+        try:
+            registered(dados, dict(item, fontes=fontes[id_unidade]), caminho,
+                       lambda nome: caminho_registro(raiz, nome))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erro:
+            reportar("V4", "erro", f"Conferir revisão híbrida. {erro}")
         conteudo = caminho.read_text(encoding="utf-8-sig")
         if tipos[id_unidade] == "narrativa" and not tem_narrativa(conteudo, convencoes):
             reportar("SEM_NARRATIVA", "erro", "Confira se há narração ou diálogo além dos marcadores.")

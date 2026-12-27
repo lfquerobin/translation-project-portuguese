@@ -57,7 +57,12 @@ field("timing", "Como tratar os tempos das legendas?", "How should subtitle timi
 field("glossary", "Qual política usar para o glossário?", "How should glossary entries be managed?",
       "maintain existing propose", "maintain")
 field("review", "Como complementar a revisão final obrigatória?", "What should supplement the mandatory final review?",
-      "final comparative independent", "final")
+      "final comparative independent hybrid", "final", "guided")
+field("review_intensity", "Qual a intensidade das duas leituras?", "How thorough should both readings be?",
+      "focused standard strict", "standard", "quick")
+field("translator", "Quem redige?", "Who drafts the translation?", level="quick")
+field("semantic_reviewer", "Quem confere o sentido?", "Who checks meaning?", level="quick")
+field("literary_reviewer", "Quem confere voz e ritmo?", "Who checks voice and rhythm?", level="quick")
 field("approval", "Quando quer aprovar a entrega?", "When would you like to approve the work?",
       "unit volume milestones final", "unit")
 field("agents", "Como distribuir o trabalho entre agentes?", "How should work be shared between agents?",
@@ -131,6 +136,9 @@ LABELS = {
     "adjust": ("Ajustar", "Adjust"), "transcript": ("Transcrição", "Transcript"),
     "maintain": ("Manter atualizado", "Maintain"), "existing": ("Usar o existente", "Use existing"),
     "propose": ("Propor entradas", "Propose entries"), "comparative": ("Comparativa", "Comparative"),
+    "hybrid": ("V4 híbrida", "V4 hybrid"),
+    "standard": ("Padrão", "Standard"),
+    "focused": ("Focada", "Focused"), "strict": ("Rigorosa", "Strict"),
     "independent": ("Independente", "Independent"), "unit": ("Unidade", "Unit"),
     "milestones": ("Marcos", "Milestones"), "single": ("Um agente", "Single agent"),
     "assisted": ("Com assistência", "Assisted"), "parallel": ("Em paralelo", "Parallel"),
@@ -167,6 +175,10 @@ TITLES = {
     "verse": ("Prioridade nos versos", "Verse priority"),
     "timing": ("Tempos das legendas", "Subtitle timing"),
     "glossary": ("Glossário", "Glossary"),
+    "review_intensity": ("Intensidade", "Intensity"),
+    "translator": ("Redação", "Translator"),
+    "semantic_reviewer": ("Sentido", "Semantic reviewer"),
+    "literary_reviewer": ("Leitura literária", "Literary reviewer"),
     "review": ("Revisão", "Review"),
     "approval": ("Aprovação", "Approval"),
     "agents": ("Agentes", "Agents"),

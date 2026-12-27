@@ -152,6 +152,11 @@ def resolve_novel(resolve_base, request, project, lang):
             old.get(bag,{}).pop('naming',None)
             old.get(bag,{}).pop('naming_pattern',None)
     result=resolve_base(req,clean,lang)
+    if result['settings'].get('review')=='hybrid':
+        if why['7.1']=='default':
+            choices['7.1']='C'
+        elif choices['7.1']!='C':
+            check(False,'hybrid requires 7.1 C (parallel)')
     check(result['kind'] in ('light_novel','web_novel','novel'),'novel profile required')
     selected = {}
     fields = {field for field,_ in LINKS.values()} | {'naming_pattern','headers'}

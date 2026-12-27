@@ -240,3 +240,22 @@ O modo avançado aceita também `author`, `audience`, `script`, `relay`, `titles
 A projeção da ficha em um arquivo novo na mesma pasta aplica idioma, entrega local, saída em camadas quando solicitada e composição na arte para efeitos integrados. Confira as demais instruções de `preferences` ao preparar cada região. A ferramenta não escolhe a fonte licenciada, não substitui as máscaras nem aprova a restauração. Quando a preferência for substituir, examine individualmente cada efeito que permaneceu ao lado do original.
 
 Ao aplicar um perfil mais natural, confira o lugar da cena, a modalidade da fala e o momento de cada ação. Uma interjeição não autoriza acrescentar uma pergunta. Não especifique idade ou intenção ausente na fonte. Separe uma cobrança presente de uma ameaça sobre a próxima vez. Revise as retomadas de uma piada em conjunto.
+
+## Revisão híbrida
+
+Na entrevista guiada ou avançada, ofereça a V4 como opção de revisão. No modo rápido, aceite o pedido direto. Exemplo de alteração confirmada para uma obra já configurada, com três identificadores distintos.
+
+
+```json
+{"answers":{"review":"hybrid","agents":"parallel","review_intensity":"standard",
+"translator":"T","semantic_reviewer":"S","literary_reviewer":"L"},"confirm":true}
+```
+
+Recupere o escopo antes de redigir. Confira o plano em `review_plan` e as preferências em `settings`. Em romances, 7.1 C com V4 distribui as duas leituras da mesma cópia congelada. Sem V4, C preserva a comparação de traduções. Se faltar autorização ou agente disponível, interrompa e combine a alternativa. Os comandos organizam tarefas e verificam registros locais. Identidade e independência precisam de conferência humana.
+
+Aplique a [V4](continuidade.md#v4-híbrida) inteira. Em `focused`, registre sentido e voz. Em `standard`, acrescente continuidade e ritmo. Em `strict`, registre também ambiguidades e leitura em voz alta. Nenhum nível dispensa revisão final ou aprovação aplicável.
+
+1. Execute `hybrid.py --project OBRA --unit ID --source ORIGINAL --draft COPIA` antes dos pareceres. Use também `--manual` ou `--volume ID` quando couber. Guarde o objeto `evidence` e entregue a cada leitor apenas sua tarefa e os arquivos liberados.
+2. Preencha cada item de `findings` com o parecer real e registre as decisões em `consolidation`. Após os testes próprios da mídia, registre os resultados em `technical`. Repita o comando com `--final ARQUIVO` e, para legendas, `--profile anime`, `filme` ou `serie`. Confira se os identificadores congelados continuam iguais. Transcreva o hash `final` apenas depois de reler a saída e marque `final_review` como verdadeiro.
+3. Acrescente `--evidence PARECER.json` e exija `verified` verdadeiro para cada arquivo antes da entrega. Confira o conjunto completo de formatos e as aprovações. No registro estruturado, preserve a fonte original local e salve a cópia e o parecer ao lado do manuscrito, acrescentando `.draft` e `.hybrid.json` ao nome completo.
+4. Em `novel.py`, use `--source ORIGINAL --draft COPIA` para obter `evidence` na prévia do Markdown. A prévia fica bloqueada até fornecer `--evidence PARECER.json`. Só então use `--out`. Não altere projetos antigos para ativar a V4 sem confirmação.
