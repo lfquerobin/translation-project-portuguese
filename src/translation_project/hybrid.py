@@ -25,15 +25,15 @@ def plan(settings):
             and len({n.strip().casefold() for n in names}) == 3, "three distinct agents")
     depth = ("focused", "standard", "strict").index(settings["review_intensity"]) + 1
     finish = ["consolidation", "technical", "final_review"]
-    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10"):
+    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11"):
         checks = ["semantic_recheck", "protected_terms", "ambiguity", "figurative_language", "cross_unit"]
         if settings["kind"] == "subtitles":
             checks += ["speakers", "screen_names"]
-        if settings["post_edit"] in ("v7", "v8", "v9", "v10"):
+        if settings["post_edit"] in ("v7", "v8", "v9", "v10", "v11"):
             checks += ["oral_delivery", "register_voice", "term_flow"]
             if settings["kind"] == "subtitles":
                 checks += ["compound_names", "syntax_breaks"]
-        if settings["post_edit"] in ("v8", "v9", "v10"):
+        if settings["post_edit"] in ("v8", "v9", "v10", "v11"):
             checks += ["humor_timing", "address_equivalence", "title_meaning"]
             kind = settings["kind"]
             if kind == "subtitles":
@@ -47,14 +47,16 @@ def plan(settings):
             else:
                 checks.append("narrative_rhythm")
             checks.append("nuance_recheck")
-        if settings["post_edit"] in ("v9", "v10"):
-            if settings["post_edit"] == "v10":
+        if settings["post_edit"] in ("v9", "v10", "v11"):
+            if settings["post_edit"] in ("v10", "v11"):
                 checks += ["sequence_reading", "quality_gain"]
             else:
                 checks.append("minimal_edits")
             checks += ["emotional_force", "regression_check"]
             if settings["kind"] == "subtitles":
                 checks.append("speaker_identity")
+            if settings["post_edit"] == "v11":
+                checks += ["action_agent", "action_completion", "term_specificity", "certainty"]
         finish[1:1] = checks
     return dict(intensity=settings["review_intensity"], isolated=True, freeze_before_reviews=True,
                 tasks=[dict(role=k, agent=n, checks=[] if i == 0 else [pair[i-1] for pair in CHECKS[:depth]])
@@ -95,12 +97,12 @@ def template(data, settings, unit, source, draft, final=None):
                           for t in workflow["tasks"][1:]},
                 final=fingerprint(final) if final is not None else None,
                 consolidation="", technical="", final_review=False)
-    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10"):
+    if settings.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11"):
         result["post_edit"] = dict(final=result["final"], checks=dict.fromkeys(workflow["finish"][1:-2], ""),
                                    terms={}, speaker_exceptions={})
         if "syntax_breaks" in result["post_edit"]["checks"]:
             result["post_edit"]["break_exceptions"] = {}
-        if settings["post_edit"] in ("v9", "v10"):
+        if settings["post_edit"] in ("v9", "v10", "v11"):
             result["post_edit"]["edits"] = {}
     return result
 
@@ -184,6 +186,10 @@ def _post_edit(expected, report, raw):
             if "quality_gain" in guard["checks"]:
                 require(change.get("criterion") in ("meaning", "voice", "rhythm", "naturalness",
                         "emotion", "terms", "nuance", "technical"), "edit criterion")
+                if "action_agent" in guard["checks"]:
+                    contrast = change.get("source_check")
+                    require(isinstance(contrast, str) and contrast.strip(),
+                            "edit source_check")
                 reason = "gain"
             else:
                 reason = "problem"
@@ -275,7 +281,7 @@ def main():
                 reference = av["read"](args.source) if settings["timing"] == "preserve" else None
                 cues = av["read"](args.final)
                 result = av["audit"](cues, args.profile, source=reference)
-                if settings.get("post_edit") in ("v9", "v10"):
+                if settings.get("post_edit") in ("v9", "v10", "v11"):
                     import re
                     for index, cue in enumerate(cues, 1):
                         require(not re.search(r"\[\s*[^\W\d_]\.?\s*\]", cue.text),

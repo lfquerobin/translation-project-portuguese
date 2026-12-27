@@ -175,8 +175,14 @@ class SetupCLI(unittest.TestCase):
         self.assertNotIn('1.1',detect(cues,'en'))
 
     def test_v10_delivery(self):
+        self._quality_delivery("v10")
+
+    def test_v11_delivery(self):
+        self._quality_delivery("v11")
+
+    def _quality_delivery(self, version):
         request=dict(REQUEST,profile="subtitles",answers=dict(source_language="en",target_language="pt-BR",
-                    delivery="document",formats=["srt"],review="hybrid",post_edit="v10",
+                    delivery="document",formats=["srt"],review="hybrid",post_edit=version,
                     translator="T",semantic_reviewer="S",literary_reviewer="L"))
         setup=self.cli(request,"--apply")
         plan=setup['review_plan']['finish']
@@ -186,6 +192,12 @@ class SetupCLI(unittest.TestCase):
         self.assertIn('quality_gain',plan)
         self.assertIn('sequence_reading',plan)
         self.assertNotIn('minimal_edits',plan)
+        semantic = ("action_agent", "action_completion", "term_specificity", "certainty")
+        for field in semantic:
+            if version == "v11":
+                self.assertGreater(plan.index(field), plan.index("regression_check"))
+            else:
+                self.assertNotIn(field, plan)
         self.assertEqual(setup['review_plan'],self.cli()['review_plan'])
         source,draft,final,record=[self.dir/n for n in ("en.srt","pt.draft","pt.srt","proof.json")]
         timing=b"1\n00:00:01,000 --> 00:00:04,000\n"
@@ -212,6 +224,13 @@ class SetupCLI(unittest.TestCase):
                 record.write_text(json.dumps(report),encoding="utf8")
                 check(code,"--evidence",str(record))
             guard["edits"]={"1":dict(criterion="rhythm",gain="Shorter pause",before="Mar Negro",after="Olha o Mar Negro!",recheck="Tone")}
+            if version == "v11":
+                if not split:
+                    attempt(2)
+                    for invalid in ("  ", False):
+                        guard["edits"]["1"]["source_check"] = invalid
+                        attempt(2)
+                guard["edits"]["1"]["source_check"] = "Look at retains the imperative and place name"
             if split:
                 self.assertEqual(preview['break_alerts'],{'1.1':'name'})
                 attempt(2)
@@ -228,6 +247,11 @@ class SetupCLI(unittest.TestCase):
                 attempt(2)
                 guard["unchanged"]="Unchanged wording"
                 attempt(0)
+                if version == "v11":
+                    for field in semantic:
+                        note = guard["checks"].pop(field)
+                        attempt(2)
+                        guard["checks"][field] = note
                 guard['checks']['regression_check']=''
                 attempt(2)
 

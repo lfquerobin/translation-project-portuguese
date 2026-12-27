@@ -168,8 +168,8 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         selected["agents"] = "parallel"
     else:
         active.difference_update((*roles, "review_intensity", "post_edit"))
-        if answers.get("post_edit") in ("v6", "v7", "v8", "v9", "v10"):
-            conflict(["review"], "V6, V7, V8, V9 e V10 exigem revisão híbrida.", "V6, V7, V8, V9 and V10 require hybrid review.")
+        if answers.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11"):
+            conflict(["review"], "V6, V7, V8, V9, V10 e V11 exigem revisão híbrida.", "V6, V7, V8, V9, V10 and V11 require hybrid review.")
     if not localized:
         active.discard("uncertain_art")
     if is_visual and output != "document":
@@ -266,7 +266,7 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         required.add("font_family")
     if hybrid:
         required.update((*roles, "review_intensity", "review"))
-        if values.get("post_edit") in ("v6", "v7", "v8", "v9", "v10"):
+        if values.get("post_edit") in ("v6", "v7", "v8", "v9", "v10", "v11"):
             required.add("post_edit")
         if values.get("agents") != "parallel":
             conflict(["agents"], "A V4 exige agentes em paralelo.", "V4 requires parallel agents.")

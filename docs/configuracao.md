@@ -301,3 +301,14 @@ Documente a intervenção mínima em `minimal_edits`, compare o peso emocional n
 Escolha revisão híbrida e `post_edit: v10`. Parta da leitura oral V7 e mantenha a conferência V8 de modalidade, termos, títulos e nuances. Preserve identidade dos locutores, força emocional e verificação de regressões da V9. Em `sequence_reading`, leia em voz alta ou mentalmente a preparação, a passagem e a reação. Mesmo uma frase correta pode ganhar com uma pausa, uma resposta mais natural ou maior força emocional. Compare as duas leituras com o original. Aceite mudanças com ganho demonstrável que compense as perdas. Respeite estranhezas intencionais. Não estabeleça metas de quantidade.
 
 Registre o balanço em `quality_gain`. Em cada localização de `post_edit.edits`, informe `criterion` (meaning, voice, rhythm, naturalness, emotion, terms, nuance ou technical), `gain`, `before`, `after` e `recheck`. Confira as falas vizinhas após consolidar e desfaça regressões. Sem ganho, deixe o mapa vazio e explique em `post_edit.unchanged`. Compare o registro com as diferenças reais. O verificador confere a estrutura e os leitores avaliam o ganho.
+
+## Conferência V11
+
+Selecione revisão híbrida e `post_edit: v11`. Conclua as etapas da V10. Depois dos cortes e ajustes de fluidez, releia a sequência final contra a fonte e registre quatro observações em `post_edit.checks`, inclusive quando a redação permanecer intacta.
+
+- `action_agent` preserva quem age e quem recebe a ação, inclusive sujeitos ocultos ou incertos.
+- `action_completion` distingue intenção, início, interrupção e conclusão.
+- `term_specificity` protege a categoria e a precisão de termos, títulos e quantidades.
+- `certainty` preserva possibilidade, hesitação e grau de compromisso da fala.
+
+Em cada alteração acrescente `source_check` ao registro V10. Cite a pista do original e o que ela permite afirmar. Se alguém começa a dizer “Talvez eu consiga…” e é interrompido, “Eu consegui” antecipa a conclusão e elimina a dúvida. Corrija ou desfaça a mudança e releia as falas vizinhas. Sem alterações, mantenha `unchanged` justificado. A validação exige registros preenchidos. O cotejo de sentido cabe ao revisor.
