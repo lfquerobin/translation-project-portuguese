@@ -139,7 +139,7 @@ A opção A mantém a memória nativa. Desativar exige retirar a memória extern
 
 ### 12 · Provas e saída local
 
-**12.1** mantém a entrega da ficha ou seleciona PNG, CBZ, PDF, EPUB, HTML original ou HTML original com CBZ traduzido. **12.2** verifica as dimensões do cabeçalho e o tamanho de cada PNG. Tela exige lado maior até 1920 px e arquivo até 4 MiB. Impressão exige lado maior a partir de 2400 px. Prepare os arquivos na resolução desejada antes da composição. **12.3** controla `layers` e `layerDetail` para a prova achatada, básica ou detalhada. **12.4** exige referências aos comparativos de cada página ou região.
+**12.1** mantém a entrega da ficha ou seleciona PNG, CBZ, PDF, EPUB, HTML original, HTML original com CBZ traduzido, PSD, ORA ou SVG. **12.2** verifica as dimensões do cabeçalho e o tamanho de cada PNG. Tela exige lado maior até 1920 px e arquivo até 4 MiB. Impressão exige lado maior a partir de 2400 px. Prepare os arquivos na resolução desejada antes da composição. **12.3** controla `layers` e `layerDetail` para a prova achatada, básica ou detalhada. **12.4** exige referências aos comparativos de cada página ou região.
 
 Para validar as declarações, repita a inspeção acrescentando `--evidence out/manga-evidence.json`. Forneça `layout.json` em `--layout`. Em `--evidence`, use os campos das opções selecionadas e o SHA-256 do layout serializado em UTF-8 por `json.dumps(layout, sort_keys=True, separators=(",",":"), ensure_ascii=False)`. Numere as páginas a partir de 0001 e as regiões a partir de 1. Exemplo de estrutura para uma página e uma região.
 

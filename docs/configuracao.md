@@ -1,10 +1,20 @@
 # Configurar uma obra de tradução
 
+Para [jogos e visual novels](jogos.md), confirme a rota autorizada e o limite por linha.
+
 Para mangá, abra [as 60 escolhas de tradução e arte](manga-setup.md).
 
 Para uma light novel, siga o [catálogo avançado de 31 perguntas](light-novel.md).
 
 **Para um trecho avulso, pule o cadastro.** Para uma obra contínua, aproveite o que já foi decidido, pergunte só o que muda o trabalho e apresente um resumo antes de gravar. Os 16 passos abaixo servem para consulta. Uma conversa curta pode resolver vários de uma vez.
+
+## Nome do projeto
+
+Use sempre `nome-da-obra-tipo-da-obra` em kebab-case para o projeto e a pasta nova. Exemplos incluem `tokyo-revengers-anime`, `re-zero-light-novel` e `re-zero-web-novel`. Preserve a grafia do título em `work` e `obra`. O nome técnico usa minúsculas, remove acentos latinos, troca espaços e pontuação por hífens simples e conserva letras de outros alfabetos. Não acrescente edição, idioma, extensão ou número de episódio. Para duas edições da mesma modalidade, use pastas-base diferentes.
+
+Use `--pasta-base` com `--request` na criação. A prévia mostra `project_name` e `directory`. O registro salva `nome_projeto` e `tipo_obra`. O tipo vem da modalidade ou do campo `work_type` no nível principal. Confirme o tipo da obra quando o perfil for genérico. Para legendas, informe por exemplo `"profile":"subtitles","work_type":"anime"`. Os atalhos de perfil `anime`, `series` e `film` usam as regras de legendas. Para inicializar modelos, use `traducao init --pasta-base traducoes --obra "Re:Zero" --tipo-obra light-novel --estruturado --aplicar`.
+
+Se a pasta já existir, a criação automática para. Para retomar use `--projeto` com o caminho exato, inclusive para pastas antigas. O nome do projeto independe do padrão dos arquivos entregues. Não renomeie pastas existentes automaticamente.
 
 ## 1. Identificar o que já existe
 
@@ -140,7 +150,7 @@ Salve o exemplo em UTF-8 como `pedido.json`. Ele descreve uma obra fictícia. Tr
 ```
 
 ```sh
-python tools/configurar.py --project ../Ponte --request pedido.json
+python tools/configurar.py --pasta-base .. --request pedido.json
 ```
 
 Leia `summary`, confira `settings` e `origins` e trate `conflicts`, `warnings` e `pending`. Use os itens de `questions` para formular a próxima pergunta. Se a confirmação de um campo estiver em aberto, confira-o antes de incluí-lo em `confirm`. Uma lista como `["source_language"]` confirma somente os campos indicados.
@@ -148,7 +158,7 @@ Leia `summary`, confira `settings` e `origins` e trate `conflicts`, `warnings` e
 Uma síntese útil seria “A ponte, E1. Do japonês ao português brasileiro. Páginas localizadas em PNG e CBZ, leitura da direita para a esquerda. Efeitos substituídos onde a arte permitir. Revisão individual das áreas de risco. Essas escolhas valem para o projeto inteiro?” Se a pessoa já confirmou todo o conjunto, aproveite a resposta. Após a confirmação, acrescente `"confirm": true` no nível principal de `pedido.json`. Confira novamente a prévia antes de gravar.
 
 ```sh
-python tools/configurar.py --project ../Ponte --request pedido.json --apply
+python tools/configurar.py --pasta-base .. --request pedido.json --apply
 ```
 
 Para uma ficha de mangá existente, acrescente `--sheet ficha.json --output ficha-configurada.json` à execução pertinente. Use um destino novo. Confira a entrega projetada e os caminhos de origem antes de compor. Para `original`, inclua HTML. Para `both`, combine HTML com um formato localizado. Para `localized`, escolha entre PNG, CBZ, EPUB e PDF conforme o compositor disponível.
@@ -156,7 +166,7 @@ Para uma ficha de mangá existente, acrescente `--sheet ficha.json --output fich
 Depois de configurar o projeto, uma projeção independente pode usar as preferências já confirmadas. A ficha de saída deve ficar na mesma pasta da entrada para preservar caminhos relativos. PDF e EPUB exigem as opções correspondentes na ficha. Confira `delivery`, `lang`, `preferences`, `inArt` e `layers` quando aplicáveis.
 
 ```sh
-python tools/configurar.py --project ../Ponte --sheet ficha.json --output prova-nova.json --apply
+python tools/configurar.py --project ../a-ponte-manga --sheet ficha.json --output prova-nova.json --apply
 ```
 
 ## 14. Salvar, importar e retomar
@@ -164,9 +174,9 @@ python tools/configurar.py --project ../Ponte --sheet ficha.json --output prova-
 Para retomar uma conversa incompleta, grave um rascunho com um pedido ainda sem confirmação geral. Mantenha `.config-draft.json` privado. Ao voltar, confira a obra e a edição e complemente o pedido com as novas respostas.
 
 ```sh
-python tools/configurar.py --project ../Ponte --request pedido.json --save-draft
-python tools/configurar.py --project ../Ponte --resume
-python tools/configurar.py --project ../Ponte --resume --request respostas.json
+python tools/configurar.py --project ../a-ponte-manga --request pedido.json --save-draft
+python tools/configurar.py --project ../a-ponte-manga --resume
+python tools/configurar.py --project ../a-ponte-manga --resume --request respostas.json
 ```
 
 Um arquivo `respostas.json` pode reunir decisões de estilo e importar apenas a convenção de nomes de outra obra. Revise a compatibilidade da escolha com a edição atual.
@@ -208,8 +218,8 @@ Para a ferramenta administrar `CONFIG.md`, use `--manual` nas chamadas de prévi
 No v2, consulte `convencoes.configuracao.history`. Escolha a revisão de destino e confira o impacto antes de aplicar. No exemplo, substitua `1` por uma revisão existente.
 
 ```sh
-python tools/configurar.py --project ../Ponte --rollback 1
-python tools/configurar.py --project ../Ponte --rollback 1 --apply
+python tools/configurar.py --project ../a-ponte-manga --rollback 1
+python tools/configurar.py --project ../a-ponte-manga --rollback 1 --apply
 ```
 
 A reversão recupera escolhas de configuração. Recupere as versões dos arquivos de trabalho separadamente quando necessário. Se mudar um nome, localize ocorrências e confira vozes e glossário. Se mudar a fonte, reinspecione acentos e quebras. Se mudar o modo de entrega, refaça as saídas afetadas. Uma preferência por Git orienta a equipe. Os comandos de configuração não criam commits nem publicam arquivos.

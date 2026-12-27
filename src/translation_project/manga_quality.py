@@ -40,7 +40,8 @@ CATALOG = {
     "11.4": _q("Reutilização de decisões visuais aprovadas", "Approved visual decisions", *_MEMORY),
     "12.1": _q("Formatos de entrega", "Delivery formats", _SHEET, "png|PNG|PNG", "cbz|CBZ|CBZ",
                "pdf|PDF|PDF", "epub|EPUB|EPUB", "html|Original HTML|Original HTML",
-               "both|Original HTML e CBZ traduzido|Original HTML and localized CBZ"),
+               "both|Original HTML e CBZ traduzido|Original HTML and localized CBZ",
+               "psd|PSD|PSD", "ora|ORA|ORA", "svg|SVG|SVG"),
     "12.2": _q("Resolução e compressão", "Resolution and compression", "original|Preservar original|Keep original",
                "screen|Tela até 1920 px e 4 MiB|Screen up to 1920 px and 4 MiB",
                "print|Impressão PNG a partir de 2400 px|Print PNG from 2400 px"),
@@ -138,6 +139,9 @@ def _delivery(book, v):
         formats = ["html","cbz"] if fmt=="both" else [fmt]
         d.update(method="local", mode={"both":"both","html":"original"}.get(fmt,"localized"), formats=formats)
         book.update(pdf="pdf" in formats, epub="epub" in formats)
+    if fmt in ("psd", "ora", "svg"):
+        _require(v["12.3"] != "flat", "12.3 layers")
+        book["layers"] = True
     layers = v["12.3"]
     if layers != "source":
         book.update(layers=layers!="flat", layerDetail=layers=="both")

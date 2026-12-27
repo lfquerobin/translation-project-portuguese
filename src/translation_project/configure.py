@@ -86,7 +86,7 @@ def manual(raw):
 
 
 def impact(previous, settings):
-    groups = {"management": "agents reports versioning approval", "export": "formats naming",
+    groups = {"management": "agents reports versioning approval", "export": "formats naming game_limit",
               "layout": "reading_order sfx scenario restoration lettering fonts layers resolution layout delivery",
               "edition": "target_language source_language kind units"}
     result = {}
@@ -120,7 +120,7 @@ def project_sheet(path, settings, report=None):
     book = parse(path.read_bytes())
     d = delivery(settings)
     require(d.get("method") == "local" and book.get("pages"), "visual delivery required")
-    require(all(c in ("png","cbz","epub","pdf","html") for c in d["formats"]), "format")
+    require(all(c in ("png","cbz","epub","pdf","html","psd","ora","svg") for c in d["formats"]), "format")
     require(("html" in d["formats"]) == (d["mode"] != "localized") and
             any(f != "html" for f in d["formats"]) == (d["mode"] != "original"), "delivery")
     for ext in ("epub", "pdf"):
@@ -147,6 +147,9 @@ def project_sheet(path, settings, report=None):
         elif settings.get("layers") == "flat":
             book.pop("layers", None)
             book.pop("layerDetail", None)
+    if {"psd","ora","svg"}.intersection(d["formats"]):
+        require(settings.get("layers") != "flat" and settings.get("mg:12.3") != "B", "layers")
+        book["layers"] = True
     book["preferences"] = {k: settings[k] for k in (
         "uncertain_art","font_family","reading_order","sfx","scenario","restoration","lettering","fonts","resolution","layers") if k in settings}
     if settings.get("review") == "hybrid":
@@ -157,6 +160,8 @@ def project_sheet(path, settings, report=None):
 
 
 def run(args):
+    naming = runpy.run_path(str(Path(__file__).with_name("naming.py")))
+    naming["prepare_path"](args, parse)
     require(not args.project.is_symlink(), "project symlink")
     root = args.project.resolve()
     register, view, draft = (root / f for f in ("projeto.json","CONFIG.md",".config-draft.json"))
@@ -237,7 +242,8 @@ def run(args):
         effective["origins"].update(overrides[key]["origins"])
         source["convencoes"]["entrega"] = delivery(effective["settings"])
     resolver = runpy.run_path(str(Path(__file__).with_name("setup_preferences.py")))["resolve"]
-    result = resolver({k:v for k,v in req.items() if k not in ("base","unit")}, source, LANG)
+    naming["normalize_profile"](req)
+    result = resolver({k:v for k,v in req.items() if k not in ("base","unit","work_type")}, source, LANG)
     for field, name in (("work","obra"),("edition","versao")):
         value = req.get(field) or data.get(name)
         if not isinstance(value, str) or not value.strip():
@@ -250,6 +256,7 @@ def run(args):
             data[name] = value
         result[field] = value
     settings = result["settings"]
+    naming["identify"](data, req, result, settings, args)
     if settings.get("review") == "hybrid" and not result["pending"]:
         hybrid = runpy.run_path(str(Path(__file__).with_name("hybrid.py")))
         result["review_plan"] = hybrid["plan"](settings)
@@ -336,6 +343,7 @@ def run(args):
     title = "Configuração da obra" if LANG=="pt" else "Translation settings"
     projection = data
     block = (START+"\n# "+title+" · "+str(revision)+"\n\n"+data["obra"]+" · "+data["versao"]+
+             "\n\n"+data["nome_projeto"]+
              "\n\n"+base["summary"]+"\n\n```json\n"+dump(projection if args.manual else
              {"settings":base["settings"],"origins":base["origins"],"overrides":overrides})+"```\n"+END)
     require(block.count(START)==block.count(END)==1 and block.count("```")==2, "reserved Markdown marker")
@@ -350,7 +358,9 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--project","--projeto",type=Path,required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--project","--projeto",type=Path)
+    target.add_argument("--parent","--pasta-base",type=Path)
     parser.add_argument("--request",type=Path)
     parser.add_argument("--manual",action="store_true")
     parser.add_argument("--resume",action="store_true")

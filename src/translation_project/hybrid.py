@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
+import re
 
 ROLES = ("translator", "semantic_reviewer", "literary_reviewer")
 CHECKS = (("meaning", "voice"), ("continuity", "rhythm"), ("ambiguity", "read_aloud"))
@@ -51,7 +52,7 @@ def plan(settings):
                 checks.append("timed_reading")
             elif kind in ("comic", "manga", "webtoon", "image", "illustrated"):
                 checks.append("visual_sequence")
-            elif kind in ("poetry", "play", "dialogue"):
+            elif kind in ("poetry", "play", "dialogue", "game", "visual_novel", "screenplay"):
                 checks.append("performance_rhythm")
             elif kind in ("document", "essay", "custom"):
                 checks.append("discourse_flow")
@@ -141,27 +142,10 @@ def template(data, settings, unit, source, draft, final=None):
 
 
 def _visible(raw):
-    """Get searchable output without expanding arbitrary archives or embedded images."""
-    import io
-    import re
-    import zipfile
-    from html import unescape
-    if raw.startswith(b"PK"):
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            pages = [i for i in archive.infolist() if i.filename.endswith((".html", ".xhtml", "word/document.xml"))]
-            require(sum(i.file_size for i in pages) <= 16000000, "document size")
-            text = " ".join(archive.read(i).decode("utf-8-sig") for i in pages)
-    else:
-        text = raw.decode("utf-8-sig")
-    if "[Events]" in text:
-        text = " ".join(line.split(",", 9)[-1] for line in text.splitlines() if line.startswith("Dialogue:"))
-        text = text.replace("\\N", " ")
-    return " ".join(unescape(re.sub(r"<[^>]*>|\{\\[^}]*\}", "", text)).casefold().split())
+    return module("exchange")["_visible"](raw)
 
 
 def break_alerts(cues, language, terms=()):
-    """Check visible lines within one cue. Never join turns or rewrite timing."""
-    import re
     import unicodedata
     def norm(value):
         return " ".join(unicodedata.normalize("NFC", value).split())
@@ -213,7 +197,7 @@ def _links(actual, field):
     return links.items()
 
 
-def _post_edit(expected, report, raw):
+def _post_edit(expected, report, raw, visible=None):
     guard, actual = expected["post_edit"], report["post_edit"]
     require(raw and guard["final"] == actual["final"] == fingerprint(raw), "post_edit.final")
     for key in guard["checks"]:
@@ -296,13 +280,13 @@ def _post_edit(expected, report, raw):
     if not terms:
         _note(actual.get("no_terms"), "terms or no_terms")
         return
-    body = _visible(raw)
+    body = _visible(raw) if visible is None else visible
     for term, count in terms.items():
         require(isinstance(term, str) and term.strip() and type(count) is int and count > 0, "term count")
         require(body.count(" ".join(term.casefold().split())) >= count, "missing term: " + term)
 
 
-def verify(expected, report, final=None):
+def verify(expected, report, final=None, visible=None):
     for name in ("frozen", "translator", "final"):
         require(report[name] == expected[name], name)
     for role, reading in expected["readings"].items():
@@ -315,7 +299,7 @@ def verify(expected, report, final=None):
         _note(report[key], key)
     require(report["final_review"] is True, "final_review")
     if "post_edit" in expected:
-        _post_edit(expected, report, final)
+        _post_edit(expected, report, final, visible)
 
 
 def registered(data, row, path, local):
@@ -351,19 +335,21 @@ def main():
         settings = effective(config, args.unit, args.volume)
         expected = template(data, settings, args.unit, args.source.read_bytes(), args.draft.read_bytes(),
                             args.final.read_bytes() if args.final else None)
+        visible = None
         cues = None
         alerts = {}
         if args.final:
             fmt = args.final.suffix.lower().lstrip(".")
             require(fmt in settings["formats"], "formats")
-            if fmt in ("srt", "ass", "vtt"):
+            if fmt in "csv tsv xlsx json xlf xliff po tmx tbx rpy ink yarn twee tw fdx fountain ssa ttml imsc dfxp idml fb2 tex latex adoc asciidoc ods odp rtf".split():
+                visible = module("exchange")["delivery"](args, settings)
+            if fmt in "srt ass vtt ssa ttml imsc dfxp".split():
                 av = module("audiovisual")
                 require(args.profile in av["PROFILES"], "--profile")
                 reference = av["read"](args.source) if settings["timing"] == "preserve" else None
                 cues = av["read"](args.final)
                 result = av["audit"](cues, args.profile, source=reference)
                 if settings.get("post_edit") in ("v9", "v10", "v11", "v12", "v11plus", "v11c"):
-                    import re
                     for index, cue in enumerate(cues, 1):
                         require(not re.search(r"\[\s*[^\W\d_]\.?\s*\]", cue.text),
                                 "ambiguous speaker initial " + str(index))
@@ -380,7 +366,7 @@ def main():
         if args.evidence:
             require(args.final, "--final")
             report = cfg["parse"](args.evidence.read_bytes())
-            verify(expected, report, args.final.read_bytes())
+            verify(expected, report, args.final.read_bytes(), visible)
             if cues and "break_exceptions" in expected.get("post_edit", {}):
                 flags = break_alerts(cues, settings["target_language"], report["post_edit"]["terms"])
                 split = [k for k, reason in flags.items() if reason == "protected_term"]

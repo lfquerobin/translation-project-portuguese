@@ -68,8 +68,8 @@ Registre em `delivery` na raiz da ficha o modo e os formatos combinados antes de
 ```
 
 - `original` exige apenas `html` para a arte intacta com tradução abaixo. Informe os textos em ordem. Dispense máscaras.
-- `localized` exige um ou mais de `png`, `cbz`, `pdf`, `epub`. Em `both`, inclua também `html`. Ative `pdf` ou `epub` na raiz da ficha exatamente quando esse formato estiver na lista.
-- Para só texto, não monte páginas. Para SVG editável ou outro formato fora da lista, confira a exportação separadamente conforme os [critérios visuais](imagens.md#conferir-a-entrega). Não declare que o comando verificou um formato que ele não cobre.
+- `localized` exige um ou mais de `png`, `cbz`, `pdf`, `epub`, `psd`, `ora`, `svg`. Em `both`, inclua também `html`. Ative `pdf` ou `epub` na raiz da ficha exatamente quando esse formato estiver na lista.
+- Para só texto, não monte páginas. Para outro formato fora da lista, confira a exportação separadamente conforme os [critérios visuais](imagens.md#conferir-a-entrega). Não declare que o comando verificou um formato que ele não cobre.
 
 ```powershell
 node manga.mjs build livro.json prova-01
@@ -207,3 +207,30 @@ Use [structure.mjs](../tools/structure.mjs) para analisar as linhas que cruzam u
 10. Só aprove o ticket após conferir a arte limpa, as máscaras e a leitura. Se uma alternativa falhar, retire a aprovação daquela região e execute `restore` em outra pasta.
 11. Mantenha ficha, fontes, máscaras, placas, plano e aprovações idênticos nas duas implementações. Guarde os registros anteriores junto com o novo relatório incremental.
 12. Abra o CBZ, conte as páginas e compare os PNGs com a prova aprovada. Exija igualdade nas páginas intocadas, nas regiões já corrigidas e fora das máscaras de intervenção. Compare as saídas do guia e da skill. Interrompa a entrega se houver divergência.
+
+## Arquivos de quadrinhos
+
+Use cópias locais confiáveis de até 128 MiB. Instale as dependências básicas indicadas acima. Para PSD inclua ag-psd@34.4.1 junto aos demais pacotes Node. CBR requer libarchive com suporte a RAR (archiveint.dll em sistemas Windows compatíveis). Use diretórios novos. Exemplo de request.json
+
+```json
+{"work":"Paper Harbor","edition":"A","profile":"manga","confirm":true,"answers":{"delivery":"localized","formats":["psd","ora","svg","cbz"],"source_language":"en","target_language":"pt-BR","layers":"editable"}}
+```
+
+```sh
+python -m src.translation_project configurar --request request.json --parent .
+python -m src.translation_project configurar --request request.json --parent . --apply
+python -m src.translation_project quadrinhos original.cbr pages
+```
+
+Confira book.json, a sequência e cada página decodificada contra a matriz. Preencha regiões, máscaras, original e tradução revisada conforme o exemplo anterior. A importação não transcreve balões. Escolha formats no configurador geral ou use a pergunta 12.1 (H PSD, I ORA, J SVG). A opção de camadas achatadas conflita com essas saídas. Em ficha manual, defina layers como true.
+
+```sh
+python -m src.translation_project configurar --project paper-harbor-manga --sheet pages/book.json --output pages/ready.json --apply
+node tools/manga.mjs build pages/ready.json proof
+node tools/delivery.mjs prepare pages/ready.json proof review.json
+```
+
+- CBR é entrada. As páginas PNG e JPEG recebem numeração em ordem natural. Confira páginas duplas. O fluxo não cobre senhas, arquivos multipartes ou extratores externos. Para entregar o capítulo compactado, use CBZ.
+- A entrada PSD usa a composição salva em RGB de 8 bits. ORA usa mergedimage.png. SVG estático requer dimensões inteiras, formas simples e texto. A única imagem incorporada aceita é o fundo PNG limpo gerado pelo fluxo. Scripts, recursos externos e CSS ficam de fora.
+- O fluxo cria cópias a partir da página decodificada. Os objetos e as camadas originais ficam na matriz. Cada página solicitada gera 0001.layers.psd, 0001.layers.ora ou 0001.layers.svg. O PSD inclui original oculto, fundo limpo, texto editável por linha e efeitos rasterizados. SVG mantém o texto editável. ORA separa camadas de pixels. Mantenha arquivos com originais em privado, salvo entrega autorizada.
+- Confira a composição e as camadas de texto em tamanho de leitura. Verifique fontes, posição e rotação no editor de destino antes de entregar. Siga a revisão acima e execute `node tools/delivery.mjs verify pages/ready.json proof review.json`. Após edições, gere e revise novamente. O recibo vincula a aprovação aos arquivos exatos.

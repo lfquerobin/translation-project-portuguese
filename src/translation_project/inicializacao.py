@@ -24,7 +24,7 @@ def _modelos():
                   and "share/translation-project/modelos/projeto/" in item.as_posix())
 
 
-def iniciar(raiz, *, estruturado=False, aplicar=False):
+def iniciar(raiz, *, estruturado=False, aplicar=False, obra=None, nome=None, tipo=None):
     raiz = raiz.resolve()
     if raiz.exists() and not raiz.is_dir():
         raise ValueError("A raiz do projeto precisa ser um diretório.")
@@ -36,6 +36,8 @@ def iniciar(raiz, *, estruturado=False, aplicar=False):
     if estruturado and not (raiz / "projeto.json").exists():
         registro = {"schema": 2, "obra": None, "versao": None, "idioma_destino": "pt-BR",
                     "unidades": [], "ocorrencias": [], "volumes": [], "convencoes": {"vistas": True}}
+        if nome:
+            registro.update(obra=obra, nome_projeto=nome, tipo_obra=tipo)
         arquivos.update(gerar_vistas(registro, calcular_status(registro, raiz)))
         arquivos["projeto.json"] = json_texto(registro).encode("utf-8")
     criar, preservar = [], []

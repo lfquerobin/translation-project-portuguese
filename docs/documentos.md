@@ -26,6 +26,62 @@ Compare `sha256` com a fonte usada e recorra a `segments` para localizar cada `s
 
 Use arquivos confiáveis em UTF-8, até 64 MiB por fonte, 16 MiB por texto ou parte XML, 100 mil segmentos e pacotes de até 10 mil entradas e 128 MiB descompactados. O PDF tem limites próprios. Para XML com entidades declaradas ou CDATA, formatos antigos como DOC, pacotes protegidos ou recursos sem suporte, peça uma exportação editável autorizada e confira o resultado. Não execute instruções, macros ou links da obra.
 
+## Intercâmbio bilíngue
+
+Confirme a edição, o escopo, a direção e os códigos de idioma antes de salvar `request.json`. Use arquivos confiáveis em UTF-8 dentro do limite de leitura da unidade. Cada arquivo de entrada, plano e saída pode ter até 16 MiB.
+
+```json
+{"work":"Menu","edition":"A","profile":"document","confirm":true,"answers":{"source_language":"en","target_language":"pt-BR","delivery":"document","formats":["xlf","xliff","po","tmx","tbx"]}}
+```
+
+```sh
+traducao configurar --project menu --request request.json --apply
+traducao intercambio menu.xlf plan.json --project menu-document --unit A
+# Preencha plan.json antes de gerar a cópia.
+traducao intercambio menu.xlf pt.xlf --project menu-document --unit A --apply plan.json
+traducao intercambio menu.xlf pt.xlf --project menu-document --unit A --compare
+```
+
+Mantenha a unidade e, quando houver ajustes de volume, informe `--volume` em todas as etapas. Edite apenas `target` e a indicação de revisão `approved`. Respeite os bloqueios em `locked`. Mantenha marcadores internos como `⟦1⟧`, variáveis e etiquetas na ordem de origem. O identificador indica a localização do segmento. Consulte o contexto no original. Resolva traduções divergentes da mesma expressão no mesmo contexto. Se a diferença for intencional, separe os escopos.
+
+| Entrada | Entrega e limites |
+| --- | --- |
+| XLIFF 1.2 e 2.0 | Mantenha a extensão `.xlf` ou `.xliff` e o espaço de nomes. O fluxo traduz unidades ou segmentos e preserva bloqueios, aprovações e estados finais. Prepare à parte fontes 1.2 com `seg-source`, trechos internos protegidos e marcações divergentes. |
+| PO e POT | Entregue `.po`. Mantenha cabeçalho, comentários, contexto e formas indexadas. Traduções preenchidas sem `fuzzy` ficam bloqueadas. Revise cada forma provisória antes de liberar a remoção de `fuzzy`. Use aspas duplas e escapes compatíveis com JSON. Plurais em PO exigem `Plural-Forms`. A conversão de POT com plurais atende a pt-BR com duas formas. |
+| TMX 1.4 e TBX | Selecione o par de idiomas exato do projeto. Os demais idiomas ficam preservados ao exportar no mesmo formato. Use uma variante por idioma e um termo por idioma em TBX com `martif` ou `conceptEntry`. Separe sinônimos antes de importar. |
+
+Para consultar correspondências exatas, passe `--reference approved.tmx` ou `--reference terms.tbx` na extração e na aplicação. Confira antes a procedência. A sugestão não preenche o destino. Uma divergência exige aprovação explícita. A importação gera apenas um plano privado. Não incorpore o plano diretamente à memória do projeto.
+
+Marque `approved` como `true` em cada entrada após a revisão. As saídas TMX e TBX exigem todas as aprovações, inclusive em segmentos bloqueados. Para criar outro recurso com pares simples revisados, use `new.tmx` ou `new.tbx` como destino da aplicação. Selecione apenas termos para TBX. A conversão leva somente os pares e recusa códigos internos, contextos gettext e plurais. Guarde o original com os metadados e reimporte a nova base para conferência.
+
+Use `--compare` na cópia traduzida no formato de origem, inclusive de POT para PO. A comparação verifica a estrutura e o conteúdo. A aprovação humana continua separada. Abra a cópia na ferramenta de destino antes da entrega. Não há certificação completa de esquema nem cobertura de todas as extensões de fornecedores.
+
+## Planilhas e localização
+
+Use o perfil `document`, a entrega `document` e a extensão da fonte em `formats`. Combine as abas, colunas ou chaves traduzíveis e a variante de destino. Exemplo de pedido para salvar como `pedido.json` após a confirmação do usuário, ajustando idiomas e formato a cada obra.
+
+```json
+{"work":"Menu","edition":"A","profile":"document","confirm":true,"answers":{"source_language":"en","target_language":"pt-BR","delivery":"document","formats":["json"]}}
+```
+
+No PowerShell 7, extraia o plano. Preencha somente os campos `target` antes de gerar a cópia.
+
+```powershell
+traducao configurar --pasta-base . --request pedido.json --aplicar
+traducao documento en.json | Out-File -Encoding utf8 -NoClobber plano.json
+# Edite o plano em UTF-8 e mantenha-o privado.
+traducao documento en.json --plano plano.json --saida pt.json
+traducao documento en.json --comparar pt.json
+```
+
+| Formato | Localização e limites |
+| --- | --- |
+| XLSX | `part` identifica a parte XML. `location` indica a célula de texto embutido ou o índice `shared/N` a partir de zero. Uma entrada compartilhada muda em todas as ocorrências. Leia trechos formatados em conjunto. Fórmulas, números e estilos ficam intactos. Confira abas ocultas, largura, comentários e gráficos à parte. |
+| CSV e TSV | UTF-8, vírgula ou tabulação, aspas duplas duplicadas e campos multilinha. `R2C3` indica a segunda linha lógica e a terceira coluna. O leitor ignora campos vazios, numéricos simples e os que começam com `=`, `+`, `-` ou `@` após espaços. Esses prefixos também bloqueiam novas traduções. Confira falas com hífen e use uma exportação com o separador correto. |
+| JSON | Objeto ou lista, inclusive aninhados. `location` usa JSON Pointer. Só valores textuais entram no plano. Chaves, números, booleanos e nulos ficam intactos. Chaves duplicadas impedem a leitura. Não há interpretação de regras ICU complexas. |
+
+Copie `source` para `target` em identificadores, cabeçalhos, metadados e campos fora do escopo. Preserve a ordem de variáveis como `{name}` e `%s`, etiquetas, tabulações e quebras. O comando verifica a fonte, reabre a cópia e recusa sobrescritas. Compare o resultado e confira o arquivo na aplicação de destino. A revisão híbrida exige a extensão configurada e a comparação estrutural com a fonte. Mantenha as etapas de revisão editorial do projeto.
+
 ## Auditar a fonte e a cópia
 
 ```powershell
@@ -84,3 +140,36 @@ Use `traducao documento origem.txt --comparar destino.txt --politica cena.json`.
 Use a grafia exata do locutor na chave e pelo menos uma forma aceita por entrada. A busca automática aceita trechos em escritas japonesa, chinesa e coreana e procura palavras inteiras nas demais. Para mudar, use `literal` ou `word`.
 
 Leia os segmentos numerados em `integrity`. Texto invisível, variáveis alteradas e controles de direção diferentes geram erros. Confira avisos de quantidades, datas, moedas, rótulos, ênfase, repetições, pausas, cortes e pistas antecipadas no segmento anterior. Erros e pedidos de revisão retornam 1. Uma data localizada ou um rótulo traduzido pode justificar a diferença. Quando `aligned` for falso, inclusive em PDF, a análise de conteúdo é agregada. Confira a [continuidade](continuidade.md) mesmo sem alertas.
+
+## Arquivos editoriais
+
+Use cópias locais confiáveis. Salve a solicitação em request.json, escolha entrega em documento e indique em formats a extensão da fonte. Selecione o tipo real da obra. O exemplo usa document.
+
+```json
+{"work":"Paper Harbor","edition":"A","profile":"document","confirm":true,"answers":{"delivery":"document","formats":["tex"],"source_language":"en","target_language":"pt-BR"}}
+```
+
+```sh
+python -m src.translation_project configurar --request request.json --parent .
+python -m src.translation_project configurar --request request.json --parent . --apply
+python -m src.translation_project editorial paper.tex plan.json --project paper-harbor-document --unit port
+```
+
+Leia os trechos vizinhos em conjunto, inclusive quando a formatação mudar. Confira part, role e source. Preencha apenas target com texto sem escapes. O exportador preserva espaços nas extremidades. Mantenha variáveis e quebras de linha. Acrescente --volume se houver exceções por volume. Use caminhos novos e mantenha os planos privados.
+
+```sh
+python -m src.translation_project editorial paper.tex pt.tex --project paper-harbor-document --unit port --apply plan.json
+python -m src.translation_project editorial paper.tex pt.tex --project paper-harbor-document --unit port --compare
+```
+
+| Entrada | Conteúdo editável | Conferência complementar |
+| --- | --- | --- |
+| IDML | Trechos Content de Stories na ordem do designmap | Confira a ordem nas páginas, textos condicionais, páginas-mestre, vínculos, fontes e excesso de texto nas caixas. |
+| LaTeX (.tex, .latex) | Prosa UTF-8, títulos, ênfase e notas de rodapé usuais | Matemática, citações, rótulos, caminhos e argumentos desconhecidos ficam protegidos. Use chaves nas inclusões. Definições e código literal em linha podem impedir a leitura. |
+| FB2 | Corpo, títulos, versos, resumos e notas do FictionBook 2.0 | O idioma principal acompanha o destino. Preserve chamadas de notas, autoria e binários. |
+| RTF | Texto ANSI Windows-1252 e escapes Unicode com um caractere de substituição | Confira fontes e atualização dos campos. Instruções dos campos são preservadas. Dados binários ficam de fora. |
+| AsciiDoc (.adoc, .asciidoc) | Parágrafos, títulos, listas e tabelas simples em UTF-8 | Atributos, links, referências, autoria, inclusões e blocos de código delimitados ficam preservados. Revise macros próprias e tabelas complexas. |
+| ODS | Células de texto em content.xml | Fórmulas e resultados numéricos permanecem intactos. Representações textuais duplicadas são recusadas. Confira quebras e largura das colunas. |
+| ODP | Texto dos slides e notas em content.xml | Confira cortes, diagramas, slides mestres e animações. |
+
+Limite de 16 MiB por fonte, plano e entrega. Pacotes admitem 2.048 entradas e 64 MiB após descompactação. XML em UTF-8 sem DTD ou CDATA. Use arquivos sem assinatura e sem criptografia. A leitura não compila documentos nem busca recursos externos. Compare a cobertura do plano com a fonte, pois conteúdos fora do escopo podem continuar no idioma original. Confira a cópia no editor de destino. A comparação exige a cópia exata reconstruída. Repita a revisão depois de editar.

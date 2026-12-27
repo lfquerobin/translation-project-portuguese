@@ -97,7 +97,7 @@ function expandedStack({W,H,canvas,ctx,reset,page,report,patch,pixels,kind,sourc
 }
 
 // Se a limpeza alterar transparências, use o fundo limpo para evitar uma segunda mistura.
-export async function exportLayers({W,H,clean,page,report,effects,before,png,detailed=false}) {
+export async function exportLayers({W,H,clean,page,report,effects,before,png,psd=false,detailed=false}) {
   const files={'clean.png':Buffer.from(clean,'base64')};
   const zip=new Zip();
   zip.file('mimetype','image/openraster',{compression:'STORE'});
@@ -151,6 +151,7 @@ export async function exportLayers({W,H,clean,page,report,effects,before,png,det
   const sounds=effects.map(e=>'<g id="effect-'+e.report.index+'">'+e.svg+'</g>').join('');
   files['layers.svg']='<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+
     group('clean',names[2],art)+group('dialogue',names[1],words)+group('effects',names[0],sounds)+'</svg>';
+  if(psd) files['layers.psd']=await (await import('./comics.mjs')).layered({W,H,page,report,files,png,source});
   files['layers.json']=JSON.stringify({version:1,width:W,height:H,cleanupPixels:changed,
     base:detailed ? (translucent?'cleanup+restoration':'original+cleanup+restoration') :
       (translucent?'clean':'original+cleanup'),regions:page.regions,report,

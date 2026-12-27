@@ -13,12 +13,15 @@ function plan(book) {
   const {mode, method, formats} = book.delivery ?? {};
   check(['original','localized','both'].includes(mode) && method === 'local' &&
     Array.isArray(formats) && formats.length && new Set(formats).size === formats.length &&
-    formats.every(f => ['png','cbz','pdf','epub','html'].includes(f)) &&
+    formats.every(f => ['png','cbz','pdf','epub','html','ora','svg','psd'].includes(f)) &&
     formats.includes('html') === (mode !== 'localized') &&
     formats.some(f => f !== 'html') === (mode !== 'original') &&
     ['pdf','epub'].every(f => formats.includes(f) === Boolean(book[f])), 'Modo, método ou formatos de entrega local inválidos');
+  const layered=['ora','svg','psd'];
+  check(!formats.some(f=>layered.includes(f)) || book.layers===true,'Enable layers');
   const ids = book.pages.map((_,i) => String(i+1).padStart(4,'0'));
-  return formats.flatMap(f => f === 'png' ? ids.map(id => id+'.png') :
+  return formats.flatMap(f => layered.includes(f) ? ids.map(id=>id+'.layers.'+f) :
+    f === 'png' ? ids.map(id => id+'.png') :
     f === 'html' ? 'original.html' : 'localized.'+f);
 }
 

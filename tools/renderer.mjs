@@ -264,6 +264,6 @@ export async function compose(page,book,base) {
     brush.putImageData(preview,0,0);
     mask=map.toBuffer('image/png');
   }
-  const layerFiles=book.layers ? await (await import('./layers.mjs')).exportLayers({W,H,clean,page,report,effects,before,png,detailed:book.layerDetail}) : null;
+  const layerFiles=book.layers ? await (await import('./layers.mjs')).exportLayers({W,H,clean,page,report,effects,before,png,psd:book.delivery?.formats?.includes("psd"),detailed:book.layerDetail}) : null;
   return {layerFiles,W,H,png,mask,svg,changed,report,original,captions:captions.join('')};
 }

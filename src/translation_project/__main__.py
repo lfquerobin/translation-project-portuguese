@@ -95,7 +95,20 @@ def _documento(args):
     from .documentos import extrair
     import json
 
-    if args.codificacao or args.copia_utf8:
+    if args.plano or args.saida:
+        from .documentos import read, localized_copy, unique_fields
+        if not (args.plano and args.saida) or any((args.codificacao, args.copia_utf8,
+                                                   args.comparar, args.auditar, args.politica)):
+            raise ValueError("Combine --plano e --saida sem outras opções.")
+        kind = args.arquivo.suffix.lower()
+        if args.saida.suffix.lower() != kind:
+            raise ValueError("Mantenha a extensão da fonte.")
+        plan = json.loads(read(args.plano).decode("utf-8-sig"), object_pairs_hook=unique_fields)
+        result = localized_copy(read(args.arquivo), kind, plan)
+        with args.saida.open("xb") as stream:
+            stream.write(result)
+        dados = {"arquivo": str(args.saida), "segmentos": len(plan["segments"])}
+    elif args.codificacao or args.copia_utf8:
         from .auditoria import convert
         if not (args.codificacao and args.copia_utf8) or args.comparar or args.auditar or args.politica:
             raise ValueError("Combine --codificacao e --copia-utf8 sem outras opções de documento")
@@ -174,7 +187,18 @@ def _argumentos_importar(comando, *, projeto_obrigatorio):
 
 
 def _iniciar(args):
-    relatorio = iniciar(args.projeto, estruturado=args.estruturado, aplicar=args.aplicar)
+    from .naming import project_name
+    nome = tipo = None
+    if args.pasta_base or args.obra or args.tipo_obra:
+        nome, tipo = project_name(args.obra, args.tipo_obra)
+        if args.pasta_base:
+            args.projeto = args.pasta_base / nome
+            if args.pasta_base.is_symlink() or args.projeto.exists() or args.projeto.is_symlink():
+                raise ValueError("Pasta já existente ou vinculada.")
+    relatorio = iniciar(args.projeto, estruturado=args.estruturado, aplicar=args.aplicar,
+                        obra=args.obra, nome=nome, tipo=tipo)
+    if nome:
+        relatorio.update(nome_projeto=nome, pasta=str(args.projeto.resolve()))
     print(json_texto(relatorio), end="")
     return 0
 
@@ -287,7 +311,27 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="traducao", description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("configurar", help="prévia e preferências da obra")
+    comandos.add_parser("intercambio", help="XLIFF, TMX, TBX e gettext")
+    comandos.add_parser("jogos", help="diálogos e escolhas de jogos e visual novels")
+    comandos.add_parser("roteiro", help="legendas temporizadas e roteiros")
+    comandos.add_parser("quadrinhos", help="importar CBR, PSD, ORA e SVG")
+    comandos.add_parser("editorial", help="IDML, LaTeX, FB2, RTF, AsciiDoc, ODS e ODP")
     entrada = sys.argv[1:] if argv is None else argv
+    if entrada and entrada[0] == "editorial":
+        from .editorial_files import main as editorial
+        return editorial(entrada[1:])
+    if entrada and entrada[0] == "quadrinhos":
+        from .comics import main as quadrinhos
+        return quadrinhos(entrada[1:])
+    if entrada and entrada[0] == "roteiro":
+        from .screen import main as roteiro
+        return roteiro(entrada[1:])
+    if entrada and entrada[0] == "jogos":
+        from .games import main as jogos
+        return jogos(entrada[1:])
+    if entrada and entrada[0] == "intercambio":
+        from .exchange import main as intercambio
+        return intercambio(entrada[1:])
     comandos.add_parser("audiovisual", help="confere legendas SRT, VTT e ASS")
     if entrada and entrada[0] == "audiovisual":
         from .audiovisual import main as audiovisual
@@ -337,6 +381,8 @@ def main(argv=None):
     documento.add_argument("--comparar", type=Path, help="confere uma cópia traduzida")
     documento.add_argument("--codificacao", help="codificação confirmada pelo leitor")
     documento.add_argument("--copia-utf8", type=Path, help="novo arquivo de texto UTF-8")
+    documento.add_argument("--plano", type=Path, help="plano preenchido de XLSX, CSV, TSV ou JSON")
+    documento.add_argument("--saida", type=Path, help="nova cópia traduzida")
     documento.set_defaults(executar=_documento)
     importar = comandos.add_parser("importar", help="propõe ou prepara uma edição EPUB")
     _argumentos_importar(importar, projeto_obrigatorio=True)
@@ -345,7 +391,11 @@ def main(argv=None):
     gerar = acoes.add_parser("gerar", help="descobre páginas, recursos e agrupamentos")
     _argumentos_importar(gerar, projeto_obrigatorio=False)
     init = comandos.add_parser("init", help="copia modelos para um projeto local")
-    _projeto(init)
+    destino = init.add_mutually_exclusive_group(required=True)
+    destino.add_argument("--projeto", type=Path)
+    destino.add_argument("--pasta-base", type=Path)
+    init.add_argument("--obra")
+    init.add_argument("--tipo-obra")
     _modo_local(init)
     init.add_argument("--estruturado", action="store_true", help="cria um registro central vazio e vistas iniciais")
     init.set_defaults(executar=_iniciar)

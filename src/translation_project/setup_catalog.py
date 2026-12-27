@@ -1,8 +1,8 @@
 """Bilingual field definitions for setup_preferences.resolve. No project I/O."""
-KINDS = "manga comic webtoon image prose light_novel web_novel novel story poetry play essay illustrated document subtitles dialogue custom"
+KINDS = "manga comic webtoon image prose light_novel web_novel novel story poetry play essay illustrated document subtitles dialogue game visual_novel screenplay custom"
 VISUAL = frozenset("manga comic webtoon image illustrated".split())
 PROFILES = KINDS.split() + ["faithful", "natural", "editorial"]
-FORMATS = "chat md txt docx pdf epub cbz png zip html srt vtt ass odt rtf pptx xlsx"
+FORMATS = "chat md txt docx pdf epub cbz png zip html srt vtt ass odt rtf pptx xlsx csv tsv json xlf xliff po tmx tbx rpy ink yarn twee tw fdx fountain ssa ttml dfxp imsc psd ora svg idml fb2 tex latex adoc asciidoc ods odp"
 FIELDS = {}
 
 
@@ -75,11 +75,16 @@ field("versioning", "Como separar as versões?", "How should versions be organiz
       "numbered dated git", "numbered")
 field("naming", "Como nomear os arquivos de saída?", "How should output files be named?",
       "source numbered title custom", "numbered")
+field("game_limit", "Quantos caracteres por linha de jogo? Use 0 para não limitar.",
+      "How many characters per game line? Use 0 for unlimited.", default="0", level="guided")
 field("naming_pattern", "Qual modelo de nome deseja usar?", "Which file name pattern should be used?")
 field("font_family", "Qual família de fontes está disponível?", "Which font family is available?")
 field("source", "Qual é a fonte ou edição de referência?", "Which source or edition should be used?")
 
 PRESETS = {
+    "screenplay": dict(units="scene", dialogue="script", layout="source"),
+    "game": dict(units="scene", dialogue="script", layout="source"),
+    "visual_novel": dict(units="scene", dialogue="script", layout="source"),
     "manga": dict(reading_order="rtl", dialogue="balloons", sfx="replace", layout="fixed"),
     "comic": dict(reading_order="ltr", dialogue="balloons", layout="fixed"),
     "webtoon": dict(reading_order="vertical", dialogue="balloons", units="episode", layout="fixed"),
@@ -102,6 +107,8 @@ PRESETS = {
 
 # Stable machine values are independent of the language used in the interview.
 LABELS = {
+    "screenplay": ("Roteiro", "Screenplay"),
+    "game": ("Jogo", "Game"), "visual_novel": ("Visual novel", "Visual novel"),
     "prose": ("Prosa", "Prose"), "light_novel": ("Light novel", "Light novel"),
     "web_novel": ("Web novel", "Web novel"), "novel": ("Romance", "Novel"),
     "story": ("Conto", "Short story"), "poetry": ("Poesia", "Poetry"),
@@ -161,6 +168,7 @@ if __name__ == "__main__":
     argparse.ArgumentParser(description=__doc__).parse_args()
 
 TITLES = {
+    "game_limit": ("Caracteres por linha do jogo", "Game line limit"),
     "kind": ("Tipo de obra", "Work type"),
     "source_language": ("Idioma de partida", "Source language"),
     "target_language": ("Idioma de destino", "Target language"),
@@ -262,3 +270,17 @@ def review_preset(request, project, values, selected, roles, tr):
     selected.update(fixed)
     selected.update(zip(roles, ("translator", "meaning", "literary")))
     return menu, fixed
+
+
+def filter_formats(options, kind, game, output):
+    timed = "srt ass vtt ssa ttml imsc dfxp".split()
+    if kind not in ("screenplay", "play", "document"):
+        options = [v for v in options if v not in ("fdx", "fountain")]
+    if kind and kind != "subtitles":
+        options = [v for v in options if v not in timed]
+    scripts = "rpy ink yarn twee tw".split()
+    if not game or output != "document":
+        options = [v for v in options if v not in scripts]
+    elif game:
+        options = scripts + "json csv tsv xlsx po xlf xliff tmx tbx".split()
+    return options, timed

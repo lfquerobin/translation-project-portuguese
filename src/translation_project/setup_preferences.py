@@ -54,6 +54,9 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
                        and len(set(value)) == len(value), f"{label}.formats")
                 value = list(value)
             else:
+                if key == "game_limit":
+                    value = str(value)
+                    _check(value.isascii() and value.isdigit() and len(value) <= 4, key)
                 value = _text(value, key)
                 if choices:
                     _check(value in choices, f"{label}.{key}")
@@ -148,8 +151,11 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
     kind, output = values.get("kind"), values.get("delivery")
     is_visual = kind in visual
     localized = is_visual and output in ("localized", "both")
+    art = {"psd","ora","svg"}
     selected = dict(presets.get(kind, {}))
     selected.update(presets.get(profile, {}))
+    if localized and art.intersection(values.get("formats", [])):
+        selected["layers"] = "editable"
     if not en:
         selected["target_language"] = "pt-BR"
     if not localized and selected.get("dialogue") == "balloons":
@@ -162,6 +168,9 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
         selected["formats"] = ["html"]
     visual_fields = {"sfx", "scenario", "restoration", "lettering", "fonts", "font_family", "layers", "resolution"}
     active = set(fields)
+    game = kind in ("game", "visual_novel")
+    if not game:
+        active.discard("game_limit")
     roles = ("translator", "semantic_reviewer", "literary_reviewer")
     menu, fixed = c["review_preset"](request, project, values, selected, roles, tr)
     for key, value in fixed.items():
@@ -240,18 +249,19 @@ def _base(request: dict, project: dict, lang='pt') -> dict:
     options = fields["formats"][2]
     if output in ("localized", "original", "both"):
         options = (["html"] if output != "localized" else []) + (
-            ["png", "cbz", "pdf", "epub"] if output != "original" else [])
+            ["png", "cbz", "pdf", "epub", *sorted(art)] if output != "original" else [])
     elif output == "text":
         options = ["chat", "txt", "md", "docx", "html", "pdf", "epub", "odt", "rtf"]
     elif output == "document":
-        options = [v for v in options if v not in ("chat", "png", "cbz")]
-    if kind and kind != "subtitles":
-        options = [v for v in options if v not in ("srt", "vtt", "ass")]
+        options = [v for v in options if v not in ("chat", "png", "cbz", *art)]
+    options, timed = c["filter_formats"](options, kind, game, output)
+    if art.intersection(formats) and values.get("layers")=="flat":
+        conflict(["formats","layers"],"Ative camadas.","Enable layers.")
     if formats and (not set(formats) <= set(options) or
                     output == "both" and ("html" not in formats or len(formats) < 2)):
         conflict(["formats", "delivery"], "Os formatos não atendem à apresentação escolhida.",
                  "The formats do not cover the selected presentation.")
-    if values.get("timing") == "preserve" and formats and not set(formats) & {"srt", "ass", "vtt"}:
+    if values.get("timing") == "preserve" and formats and not set(formats) & set(timed):
         conflict(["formats", "timing"], "Preservar tempos requer legendas temporizadas.",
                  "Preserving timing requires a timed subtitle file.")
     if "dialogue" in values and values["dialogue"] == "balloons" and not localized:

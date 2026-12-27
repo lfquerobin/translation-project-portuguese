@@ -1,6 +1,6 @@
 # Tradução audiovisual
 
-Escolha a edição e o corte do vídeo, o idioma, o perfil e a modalidade (diálogo ou legenda acessível). Confirme o formato antes de começar. Trabalhe em cópia UTF-8. O comando abaixo analisa SRT, WebVTT e ASS. O fluxo de extração de documentos continua separado.
+Escolha a edição e o corte do vídeo, o idioma, o perfil e a modalidade (diálogo ou legenda acessível). Confirme o formato antes de começar. Trabalhe em cópia UTF-8. O comando abaixo analisa SRT, WebVTT, ASS, SSA, TTML e IMSC de texto. O fluxo de extração de documentos continua separado.
 
 ## Perfis iniciais
 
@@ -49,3 +49,29 @@ O JSON numera eventos a partir de 1 e informa o início em ms. O evento 0 indica
 - Erros incluem texto vazio (`empty`), tempo não positivo (`interval`) e diferenças em relação à fonte por índice (`count`, `timing`, `controls`). Uma alteração de divisão pode provocar divergências em cascata.
 - Alertas incluem `width`, `lines`, `cps`, `duration_ms`, `order` e `overlap`. O último aponta um evento simultâneo na mesma posição estimada. Confira camadas e coordenadas na reprodução.
 - A contagem usa pontos de código NFC, inclui espaços e ignora quebras, controles de formato e marcações reconhecidas. Não mede largura em pixels. O verificador compara campos dos eventos ASS e marcações reconhecidas, sem validar integralmente cabeçalhos, desenhos, estilos ou gramática das tags. Desenhos ASS exigem revisão separada. O resultado técnico não garante fidelidade, cobertura de falas sem evento ou sincronia com o áudio.
+
+## Cópias temporizadas e roteiros
+
+Use arquivos UTF-8 de até 16 MiB cada, inclusive o plano. Escolha entrega em documento no formato de origem. Exemplo de request.json para o configurador
+
+```json
+{"work":"Paper Harbor","edition":"A","profile":"anime","confirm":true,"answers":{"delivery":"document","source_language":"en","target_language":"pt-BR","formats":["ttml","dfxp","imsc","ssa"],"timing":"preserve"}}
+```
+
+```sh
+python -m src.translation_project configurar --request request.json --parent .
+python -m src.translation_project configurar --request request.json --parent . --apply
+python -m src.translation_project roteiro en.ttml plan.json --project paper-harbor-anime --unit pier --profile anime
+```
+
+Leia a cena inteira. Agrupe os trechos por paragraph e confira speaker e times_ms. Preencha apenas target em cada segmento do plano. Preserve espaços nas extremidades, controles e quebras. Mantenha o plano privado e use caminhos novos para as saídas.
+
+```sh
+python -m src.translation_project roteiro en.ttml pt.ttml --apply plan.json --project paper-harbor-anime --unit pier --profile anime
+python -m src.translation_project roteiro en.ttml pt.ttml --compare --project paper-harbor-anime --unit pier --profile anime
+```
+
+- Para as cópias temporizadas, use --profile filme, serie ou anime. Preserve os tempos. Informe --volume quando houver exceções por volume. A reabertura verifica estrutura, tempos, velocidade, número e largura das linhas. Revise avisos de duração e sobreposição assistindo à cena.
+- [TTML](https://www.w3.org/TR/ttml2/) (.ttml, .dfxp) e [IMSC de texto](https://www.w3.org/TR/ttml-imsc1.2/) (.ttml, .imsc) exigem o namespace TTML e tempo de mídia paralelo nos elementos p com begin e end ou dur. Aceitam relógio, quadros, deslocamentos, span e br. O idioma xml:lang da raiz acompanha o destino. Ficam de fora imagens, tempos ou idiomas aninhados, DTD e CDATA. A verificação não certifica conformidade nem renderiza regiões.
+- SSA V4 exige Format e Dialogue com Text por último. Preserve nomes, estilos, comandos e quebras explícitas. Desenhos ficam fora do fluxo.
+- Para roteiros, use profile screenplay e formats ["fdx","fountain"]. Remova timing e --profile, use paper-harbor-screenplay e adapte os nomes dos arquivos nos três comandos. Traduza cabeçalhos de cena, ações, rubricas e falas conforme a voz de cada personagem. Preserve as identificações de personagem. FDX cobre parágrafos usuais de Content em Script e mantém capa e metadados. Em [Fountain](https://fountain.io/syntax/), use blocos separados por linhas vazias, notas isoladas e marcadores explícitos de ação (!) ou personagem (@) quando houver ambiguidade. Confira transições, ênfase, diálogos simultâneos e paginação no editor de destino.

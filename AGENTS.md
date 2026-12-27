@@ -1,5 +1,15 @@
 # Guia para projetos de tradução literária
 
+Para IDML, LaTeX, FB2, RTF, AsciiDoc, ODS e ODP, use [arquivos editoriais](docs/documentos.md#arquivos-editoriais). Preserve os comandos, referências e fórmulas e confira a diagramação no aplicativo de destino.
+
+Para PSD, ORA, SVG e CBR, siga [arquivos de quadrinhos](docs/manga.md#arquivos-de-quadrinhos). Preserve a matriz original e confira cada cópia reaberta.
+
+Para TTML, IMSC de texto, SSA, FDX e Fountain, consulte [legendas e roteiros](docs/audiovisual.md). Preserve as marcações e confira a cópia final contra a fonte.
+
+Para roteiros jogáveis e JSON do RPG Maker, siga [jogos e visual novels](docs/jogos.md). Preserve a lógica das escolhas e o limite de conhecimento de cada rota.
+
+Nomeie cada novo projeto e sua pasta com [obra e tipo em kebab-case](docs/configuracao.md#nome-do-projeto), como `tokyo-revengers-anime`. Preserve o título editorial e os caminhos existentes.
+
 O objetivo é traduzir literatura de qualquer idioma para um português natural, preservando o sentido, a voz, o ritmo, a intensidade e as ambiguidades da obra. Use este guia ao criar um projeto e consulte, em cada trabalho, as instruções e referências específicas do seu repositório.
 
 ## Escolher o escopo

@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 PLAIN = {".txt", ".md", ".markdown", ".srt", ".vtt"}
 WEB = {".htm", ".html", ".xhtml"}
-PACK = {".docx", ".odt", ".pptx", ".epub"}
+PACK = {".docx", ".odt", ".pptx", ".epub", ".xlsx"}
 WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 DRAW = "http://schemas.openxmlformats.org/drawingml/2006/main"
 ODF = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
@@ -230,6 +230,10 @@ def members(book, kind):
               and not set(name.rstrip("/").split("/")) & {"", ".", ".."}
               and not name.lower().endswith(("vbaproject.bin", "encryption.xml", "signatures.xml"))
               and not name.lower().startswith("_xmlsignatures/"), "Pacote inseguro ou protegido")
+    if kind == ".xlsx":
+        check("xl/workbook.xml" in names and "[Content_Types].xml" in names, "XLSX inválido")
+        return sorted(n for n in names if n == "xl/sharedStrings.xml"
+                      or re.fullmatch(r"xl/worksheets/[^/]+\.xml", n))
     if kind == ".docx":
         return ["word/document.xml"] + sorted(n for n in names if re.fullmatch(
             r"word/(?:footnotes|endnotes|header\d+|footer\d+)\.xml", n))
@@ -281,14 +285,211 @@ class Structure:
         self.field(data[last:])
 
 
+LOCALIZATION = {".csv", ".tsv", ".json", ".xlsx"}
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    check(len(result) == len(pairs), "Chave JSON duplicada")
+    return result
+
+
+def json_strings(text, add):
+    import json
+
+    def invalid(value):
+        raise ValueError(value)
+
+    # Decodifique para validar e localizar, substitua apenas os valores de texto.
+    body = text.removeprefix("\ufeff")
+    tree = json.loads(body, object_pairs_hook=unique_fields, parse_constant=invalid)
+    check(isinstance(tree, (dict, list)), "Esperado objeto ou lista JSON")
+    tokens = iter(re.finditer(r'"(?:[^"\\]|\\.)*"', text))
+
+    def walk(value, path):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                next(tokens)
+                walk(item, path + "/" + key.replace("~", "~0").replace("/", "~1"))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, path + "/" + str(index))
+        elif isinstance(value, str):
+            token = next(tokens)
+            add(token.start(), token.end(), value, path)
+
+    walk(tree, "")
+
+
+def table_strings(text, kind, add):
+    sep = "," if kind == ".csv" else "\t"
+    field = re.compile(r'("(?:[^"]|"")*"|[^"\r\n' + sep + r']*)(' + sep + r'|\r\n?|\n|\Z)')
+    pos = int(text.startswith("\ufeff"))
+    row = column = 1
+    while pos < len(text):
+        match = field.match(text, pos)
+        check(match is not None, "Aspas inválidas na linha " + str(row))
+        raw, end = match.groups()
+        value = raw[1:-1].replace('""', '"') if raw.startswith('"') else raw
+        if not re.match(r"^[=+@-]", value.lstrip()) and not re.fullmatch(r"\s*[\d.,]+\s*", value):
+            add(pos, match.end(1), value, f"R{row}C{column}")
+        pos = match.end()
+        if end == sep:
+            column += 1
+        else:
+            row += 1
+            column = 1
+
+
+def sheet_strings(raw, name, add):
+    xml_text(raw)
+    parser = expat.ParserCreate(namespace_separator="|")
+    ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main|"
+    stack = []
+    shared = name == "xl/sharedStrings.xml"
+    index = -1
+    start = None
+    address = ""
+    content = []
+
+    def push(tag, attrs):
+        nonlocal index, address
+        check(start is None, "Texto aninhado na planilha")
+        local = tag.removeprefix(ns)
+        stack.append(local)
+        if len(stack) == 1:
+            check(local == ("sst" if shared else "worksheet"), "XML de planilha desconhecido")
+        if local == "si":
+            index += 1
+            address = "shared/" + str(index)
+        elif local == "c":
+            address = attrs.get("r", "") if attrs.get("t") == "inlineStr" else ""
+            check(address or attrs.get("t") != "inlineStr", "inlineStr: @r")
+
+    def chars(value):
+        nonlocal start
+        if stack[-1] == "t" and address and "rPh" not in stack and (shared or "is" in stack):
+            if start is None:
+                start = parser.CurrentByteIndex
+            content.append(value)
+
+    def pop(tag):
+        nonlocal start, address
+        if start is not None:
+            add(start, parser.CurrentByteIndex, "".join(content), address)
+            content.clear()
+            start = None
+        if stack.pop() in ("si", "c"):
+            address = ""
+
+    parser.StartElementHandler = push
+    parser.CharacterDataHandler = chars
+    parser.EndElementHandler = pop
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as error:
+        raise ValueError(str(error)) from error
+
+
+def encode_field(kind, value):
+    import json
+    if kind == ".json":
+        return json.dumps(value, ensure_ascii=False)
+    if kind == ".xlsx":
+        check(len(value.encode("utf-16-le")) <= 65534, "Texto longo demais")
+        return escape(value, quote=False).replace("\r", "&#13;").encode()
+    check(not re.match(r"^[=+@-]", value.lstrip()), "Prefixo inseguro na tabela")
+    return '"' + value.replace('"', '""') + '"'
+
+
+def check_local_targets(rows, kind):
+    targets = []
+    for row in rows:
+        source, value = row["source"], row.get("target")
+        check(isinstance(value, str) and value.strip() and "\0" not in value,
+              "Falta tradução em " + row["location"])
+        marks = r"</?[\w:.-]+(?:\s[^<>]*)?/?>|%(?:\d+\$)?[-+0 #]*\d*(?:\.\d+)?[diuoxXfFeEgGcs]|%%|\{[^{}]*\}"
+        check(re.findall(r"[\r\n\t]", source) == re.findall(r"[\r\n\t]", value),
+              row["location"] + ": CR/LF/TAB")
+        check(re.findall(marks, source) == re.findall(marks, value),
+              "Marcação ou variáveis alteradas em " + row["location"])
+        targets.append(value)
+    issues = inspect_local([r["source"] for r in rows], targets, kind)
+    check(not any(i["error"] or i["code"] == "hard_break" for i in issues),
+          "Falha de integridade: " + str(issues[:3]))
+    return targets
+
+
+def localized_copy(data, kind, plan):
+    check(kind in LOCALIZATION and isinstance(plan, dict), "Plano de localização inválido")
+    expected, spans, parts = scan_local(data, kind)
+    rows = plan.get("segments")
+    check(isinstance(rows, list) and all(isinstance(r, dict) for r in rows)
+          and dict(plan, segments=[dict(r, target=None) for r in rows]) == expected,
+          "Fonte, ordem ou segmento diferente")
+    targets = check_local_targets(rows, kind)
+    for name, original in parts.items():
+        chunks = []
+        last = 0
+        for start, end, index in spans[name]:
+            chunks.append(original[last:start])
+            value = targets[index]
+            chunks.append(original[start:end] if value == rows[index]["source"]
+                          else encode_field(kind, value))
+            last = end
+        chunks.append(original[last:])
+        parts[name] = b"".join(chunks) if kind == ".xlsx" else "".join(chunks).encode()
+    if kind == ".xlsx":
+        buf = BytesIO()
+        with ZipFile(BytesIO(data)) as book, ZipFile(buf, "w") as output:
+            output.comment = book.comment
+            for item in book.infolist():
+                name = item.filename
+                output.writestr(item, parts[name] if name in parts else book.read(item))
+        result = buf.getvalue()
+    else:
+        result = parts[""]
+    check(len(result) <= 64 << 20, "Saída grande demais")
+    reopened = scan_local(result, kind)[0]
+    check(reopened["structure"] == expected["structure"]
+          and [r["source"] for r in reopened["segments"]] == targets,
+          "Estrutura ou texto alterado")
+    return result
+
+
+def compare_local(source, final, kind):
+    original = scan_local(read(source), kind)[0]
+    translated = scan_local(read(final), kind)[0]
+    check(original["structure"] == translated["structure"], "structure")
+    rows = [dict(a, target=b["source"]) for a, b in
+            zip(original["segments"], translated["segments"], strict=True)]
+    check_local_targets(rows, kind)
+
+
+def inspect_local(*args):
+    if __package__:
+        from .integrity import inspect_pairs
+    else:
+        import runpy
+        from pathlib import Path
+        inspect_pairs = runpy.run_path(str(Path(__file__).with_name("integrity.py")))["inspect_pairs"]
+    return inspect_pairs(*args)
+
+
 def scan(data, kind):
-    check(kind in PLAIN | WEB | PACK, "Formato de documento sem suporte")
+    return scan_local(data, kind)[0]
+
+
+def scan_local(data, kind):
+    check(kind in PLAIN | WEB | PACK | LOCALIZATION, "Formato de documento sem suporte")
     segments = []
     separators = []
     structure = Structure()
+    spans = {}
+    parts = {}
 
     def parse(name, raw):
-        positions = []
+        positions = spans[name] = []
 
         def add(begin, end, value, timing=None, *, separator=""):
             if value.strip():
@@ -296,14 +497,23 @@ def scan(data, kind):
                 positions.append((begin, end, len(segments)))
                 segments.append(dict(id=len(segments)+1, part=name, source=value, target=None))
                 if timing is not None:
-                    segments[-1]["timing"] = timing
+                    segments[-1]["location" if kind in LOCALIZATION else "timing"] = timing
                 if separator:
                     separators.append(dict(before=len(segments), text=separator))
 
-        if kind in PACK or kind == ".xhtml":
+        if kind == ".xlsx":
+            parts[name] = raw
+            sheet_strings(raw, name, add)
+        elif kind in LOCALIZATION:
+            parts[name] = text = decode(raw)
+            if kind == ".json":
+                json_strings(text, add)
+            else:
+                table_strings(text, kind, add)
+        elif kind in PACK or kind == ".xhtml":
             xml_parts(raw, kind, add)
         else:
-            text = decode(raw)
+            parts[name] = text = decode(raw)
             if kind in WEB:
                 Page(text, add)
             else:
@@ -329,7 +539,7 @@ def scan(data, kind):
                 structure=structure.digest.hexdigest())
     if separators:
         plan["separators"] = separators
-    return plan
+    return plan, spans, parts
 
 def extrair(caminho):
     if caminho.suffix.lower() == ".pdf":

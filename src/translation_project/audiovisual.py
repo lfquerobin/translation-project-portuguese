@@ -98,6 +98,9 @@ def ass_events(data):
 
 
 def read(path):
+    if path.suffix.lower() in (".ttml", ".imsc", ".dfxp", ".ssa"):
+        import runpy
+        return runpy.run_path(str(Path(__file__).with_name("screen.py")))["cues_for"](path)
     data = path.read_text(encoding="utf-8-sig")
     kind = path.suffix.lower()
     if kind == ".ass":

@@ -50,7 +50,7 @@ def matrix():
 class MangaSetup(unittest.TestCase):
     def test_every_choice(self):
         result=matrix()
-        self.assertEqual((len(result),sum(map(len,result.values()))),(60,208))
+        self.assertEqual((len(result),sum(map(len,result.values()))),(60,211))
 
     def test_menu(self):
         presets=bridge["PRESETS"]
