@@ -4,6 +4,8 @@ Português · [English](#literary-translation-into-portuguese)
 
 Traduza literatura de qualquer idioma para o português. O padrão é o português brasileiro. Para um trecho avulso, basta indicar a tarefa e colar o texto. Para uma obra contínua, mantenha fontes, glossário e revisões em um repositório por obra ou edição.
 
+Para traduzir e revisar entre outros idiomas com seu agente de IA, conheça a skill [Literary Translation no Agensi](https://agensi.io/skills/literary-translation), disponível por assinatura.
+
 Em projetos novos, apresente `review_menu` separado do tipo de obra. Recomende **Equilibrado** (V11+). Ofereça **Fidelidade ao implícito** (V11c) para ambiguidades deliberadas e subtexto ou **Personalizado** para ajustes manuais. Na retomada, preserve o que foi salvo. Confirme o plano e atribua os três papéis a agentes independentes antes da revisão híbrida. Os nomes dos papéis por si só não comprovam a revisão.
 
 ## Configurar uma obra
@@ -155,6 +157,8 @@ Para usos comerciais fora dessas permissões, [solicite autorização ao autor](
 [Português](#tradução-literária-para-o-português) · English
 
 This guide covers literary translation from any language into Portuguese. Brazilian Portuguese is the default. Follow the variety chosen for each work. Keep a separate repository for each work or edition, including source texts, translations, glossary and review history. The linked guides and command names are in Portuguese.
+
+For translation and review across other language pairs with your AI agent, see [Literary Translation on Agensi](https://agensi.io/skills/literary-translation), available by subscription.
 
 ## Set up a project
 
