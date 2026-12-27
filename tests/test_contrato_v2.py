@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -28,6 +30,28 @@ class ContratoV2(unittest.TestCase):
         self.unidade = dict(id="U", ordem=1, arquivo="u.md", fontes={}, historico=[],
                             cobertura={"estado": "pendente"})
         self.projeto = dict(schema=2, idioma_destino="pt-BR", unidades=[self.unidade])
+
+    def test_configurador_e_contrato_de_revisao(self):
+        with TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            pedido = raiz / "pedido.json"
+            pedido.write_text(json.dumps(dict(
+                work="A ponte", edition="E1", profile="novel", confirm=True,
+                answers=dict(source_language="ja", target_language="pt-BR",
+                             delivery="text", formats=["md"]))), encoding="utf-8")
+            obra = raiz / "obra"
+            subprocess.run([sys.executable, "-B", "-m", "src.translation_project", "configurar",
+                            "--project", str(obra), "--request", str(pedido), "--apply"],
+                           cwd=Path(__file__).resolve().parents[1], capture_output=True, check=True)
+            projeto = json.loads((obra / "projeto.json").read_bytes())
+        escolhas = projeto["convencoes"]["configuracao"]["settings"]
+        self.assertEqual(escolhas["review"], "hybrid")
+        self.validador.validate(projeto)
+        for valor in ("final", "comparative", "independent"):
+            with self.subTest(review=valor), patch.dict(escolhas, review=valor):
+                self.validador.validate(projeto)
+        with patch.dict(escolhas, review="desconhecida"):
+            self.assertFalse(self.validador.is_valid(projeto))
 
     def test_minimo_e_extensoes_locais(self):
         self.validador.validate(self.projeto)

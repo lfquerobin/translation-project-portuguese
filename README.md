@@ -2,6 +2,8 @@
 
 Português · [English](#literary-translation-into-portuguese)
 
+**Versão 1.4.0** · [Novidades, compatibilidade e atualização](docs/versao-1.4.0.md)
+
 Traduza literatura de qualquer idioma para o português. O padrão é o português brasileiro. Para um trecho avulso, basta indicar a tarefa e colar o texto. Para uma obra contínua, mantenha fontes, glossário e revisões em um repositório por obra ou edição.
 
 Para traduzir e revisar entre outros idiomas com seu agente de IA, conheça a skill [Literary Translation no Agensi](https://agensi.io/skills/literary-translation), disponível por assinatura.
@@ -155,6 +157,8 @@ Para usos comerciais fora dessas permissões, [solicite autorização ao autor](
 # Literary translation into Portuguese
 
 [Português](#tradução-literária-para-o-português) · English
+
+**Version 1.4.0** · [Release notes and upgrade instructions in Portuguese](docs/versao-1.4.0.md)
 
 This guide covers literary translation from any language into Portuguese. Brazilian Portuguese is the default. Follow the variety chosen for each work. Keep a separate repository for each work or edition, including source texts, translations, glossary and review history. The linked guides and command names are in Portuguese.
 
