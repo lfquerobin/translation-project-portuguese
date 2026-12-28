@@ -130,7 +130,19 @@ Em trecho avulso, faça o mesmo dentro do recorte após as passagens pertinentes
 
 ## Validação após alterações no repositório
 
-Em toda alteração deste repositório, inclusive de instruções, modelos, documentação ou ferramentas, execute antes da entrega o [teste comparativo com Re:Zero](docs/regressao-rezero.md). Compare a base anterior à mudança e a versão candidata nos capítulos A02-C18 e A02-C47. Uma rodada cobre o conjunto de alterações entregue. Registre as revisões, as leituras cegas, os resultados por capítulo, os erros de sentido e as limitações. Mantenha a obra, as aprovações e os textos experimentais fora do commit. Se faltar uma fonte, a base ou uma leitura independente, informe a lacuna e deixe a comparação correspondente pendente.
+Escolha os testes pelo efeito da mudança, inclusive quando uma instrução em Markdown altera o comportamento. Combine as linhas aplicáveis. Registre o que mudou, os testes executados, os resultados e as limitações. Se houver dúvida sobre o impacto, amplie a cobertura para as modalidades expostas.
+
+| Mudança | Verificação antes da entrega |
+| --- | --- |
+| Texto informativo, links, nomes e caminhos | Confira referências, exemplos, comandos, destinos e documentação. |
+| Configurador e preferências | Crie, salve, retome, aplique e reabra. Teste falhas, padrões, exceções e compatibilidade com projetos antigos. |
+| Infraestrutura, scripts e formatos | Execute os testes técnicos afetados, inclusive entradas inválidas e leitura da entrega. Confira os dois produtos quando compartilharem o contrato. |
+| Tradução literária, voz, contexto, revisão ou escolhas que alterem a redação | Faça a [comparação cega com Re:Zero](docs/regressao-rezero.md) nos capítulos A02-C18 e A02-C47. |
+| Regras de tradução audiovisual | Compare às cegas cenas de filme, série e anime. Confira sentido, registro, segmentação, tempos e legibilidade na entrega. |
+| Tradução e composição de quadrinhos | Execute a prova de Liberta descrita abaixo, nos dois modos. |
+| Publicação | Some as mudanças desde a última versão publicada. Execute a suíte técnica completa, valide pacote, instalação limpa e atualização quando aplicáveis e repita as avaliações das modalidades afetadas. |
+
+Uma revisão administrativa ou uma correção técnica sem efeito no texto dispensa a comparação literária. Se uma preferência mudar a tradução, inclua a avaliação correspondente. Preserve os controles automáticos da integração contínua. Mantenha fontes, versões privadas e pareceres fora do Git. Registre as avaliações necessárias que não puderem ser concluídas.
 
 ## Regressão visual privada
 

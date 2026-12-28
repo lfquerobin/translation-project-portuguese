@@ -1,6 +1,6 @@
 # Teste comparativo com Re:Zero
 
-Execute uma rodada por conjunto de alterações antes da entrega. Registre a revisão de partida e a candidata, a revisão da obra, a data, o modelo quando conhecido e o alcance real. Em mudanças exclusivamente administrativas, registre também se o método e as ferramentas ficaram idênticos. Diferenças entre duas execuções do mesmo método ajudam a estimar a variação da redação.
+Quando a [seleção de testes por impacto](../AGENTS.md#validação-após-alterações-no-repositório) indicar risco para a redação literária, execute uma rodada por conjunto de alterações. Registre as revisões dos produtos e da obra, a data, o modelo quando conhecido, as leituras, os erros de sentido e as limitações. Se faltar uma fonte, a base ou uma leitura independente, registre a pendência.
 
 ## Preparar as duas condições
 
