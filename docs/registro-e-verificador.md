@@ -1,12 +1,12 @@
 # Registro estruturado e verificador
 
-Use esta estrutura como referência ao automatizar um projeto. O [modelo inicial](../modelos/projeto/) usa Markdown. O [verificador de Re:Zero](https://github.com/lfquerobin/rezero-webnovel/tree/main/tools) é um exemplo que aplica as convenções daquela obra.
+Use esta estrutura como referência ao automatizar um projeto. O [modelo inicial](../modelos/projeto/) usa Markdown. O [verificador de Re:Zero](https://github.com/lfquerobin/re-zero-web-novel/tree/main/tools) é um exemplo que aplica as convenções daquela obra.
 
-Execute os exemplos de PowerShell na raiz de `translation-project-portuguese` com os [pré-requisitos do guia](../README.md#ferramentas-locais). Substitua os caminhos de exemplo. Use uma cópia para testar escritas. Em obras com adaptador, siga o procedimento local, como o [guia de Re:Zero](https://github.com/lfquerobin/rezero-webnovel/blob/main/docs/ferramentas.md#integração-central).
+Execute os exemplos de PowerShell na raiz de `translation-project-portuguese` com os [pré-requisitos do guia](../README.md#ferramentas-locais). Substitua os caminhos de exemplo. Use uma cópia para testar escritas. Em obras com adaptador, siga o procedimento local, como o [guia de Re:Zero](https://github.com/lfquerobin/re-zero-web-novel/blob/main/docs/ferramentas.md#integração-central).
 
 ## Registro da obra
 
-Re:Zero mantém esquema e verificador próprios. O [adaptador da obra](https://github.com/lfquerobin/rezero-webnovel/blob/main/README.md#integração-central) projeta as evidências em memória. Consulte o [roteiro editorial](fluxo.md) para relacionar passagens e estados.
+Re:Zero mantém esquema e verificador próprios. O [adaptador da obra](https://github.com/lfquerobin/re-zero-web-novel/blob/main/README.md#integração-central) projeta as evidências em memória. Consulte o [roteiro editorial](fluxo.md) para relacionar passagens e estados.
 
 ### Contrato de projeto v2
 

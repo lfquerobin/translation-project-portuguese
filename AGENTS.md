@@ -140,4 +140,4 @@ Com as dependências de mangá, rode `node tests/visual.mjs privado/config.json 
 
 ## Referência de aplicação
 
-O projeto de Re:Zero mostra como aplicar essas práticas com uma web novel em japonês, uma fonte intermediária em inglês e revisões em português brasileiro. As fontes, o manual de referência, as regras de diálogos e os marcadores de arquivo pertencem ao projeto da obra. [Repositório de Re:Zero](https://github.com/lfquerobin/rezero-webnovel)
+O projeto de Re:Zero mostra como aplicar essas práticas com uma web novel em japonês, uma fonte intermediária em inglês e revisões em português brasileiro. As fontes, o manual de referência, as regras de diálogos e os marcadores de arquivo pertencem ao projeto da obra. [Repositório de Re:Zero](https://github.com/lfquerobin/re-zero-web-novel)

@@ -12,10 +12,10 @@ Execute uma rodada por conjunto de alterações antes da entrega. Registre a rev
 
 ## Preparar a leitura cega
 
-Exemplo na raiz da biblioteca, com a obra em `../traducoes/rezero-webnovel` e as redações em uma pasta privada de avaliação. Escolha uma pasta de saída nova. O parâmetro opcional `--acervo` acrescenta o português salvo como referência independente. O acervo pode ter outra divisão de parágrafos.
+Exemplo na raiz da biblioteca, com a obra em `../traducoes/re-zero-web-novel` e as redações em uma pasta privada de avaliação. Escolha uma pasta de saída nova. O parâmetro opcional `--acervo` acrescenta o português salvo como referência independente. O acervo pode ter outra divisão de parágrafos.
 
 ```powershell
-python -B -X utf8 tools/regressao_rezero.py preparar --fontes "../traducoes/rezero-webnovel/.traducao" --versao antes "../temporario/rodada/antes" --versao depois "../temporario/rodada/depois" --acervo "../traducoes/rezero-webnovel" --saida "../temporario/rodada/leituras"
+python -B -X utf8 tools/regressao_rezero.py preparar --fontes "../traducoes/re-zero-web-novel/.traducao" --versao antes "../temporario/rodada/antes" --versao depois "../temporario/rodada/depois" --acervo "../traducoes/re-zero-web-novel" --saida "../temporario/rodada/leituras"
 ```
 
 Para ampliar a amostra sem substituir o 18 e o 47, acrescente `--extra 22 --extra 23 --extra 27 --extra 29` ao comando de preparação. Para cada número NN do arco 2, forneça NNj e NNe nas fontes e NN.md em cada versão. Escolha a amostra antes da redação, siga a ordem narrativa e consulte apenas o contexto anterior a cada alvo. A apuração lê a seleção do controle. Sem opções adicionais, o formato anterior permanece válido. Compare também o par permanente separadamente quando a rodada anterior tiver apenas dois capítulos.
