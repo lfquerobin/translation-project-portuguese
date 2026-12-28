@@ -39,6 +39,21 @@ def read(path):
     return path.read_bytes() if path.exists() else None
 
 
+def matches_draft(saved, digest, manual, request):
+    # A fresh invocation may confirm the saved answers without --resume.
+    try:
+        draft = parse(saved)
+    except (ValueError, UnicodeError):
+        return False
+    if (not isinstance(draft, dict) or draft.get("base") != digest
+            or draft.get("manual") is not manual or draft.get("review_defaults") != 1
+            or not isinstance(draft.get('request'), dict) or draft['request'].get('base', digest) != digest):
+        return False
+    def choices(data):
+        return json.dumps({k: v for k, v in data.items() if k not in ("confirm", "base")}, sort_keys=True)
+    return choices(draft["request"]) == choices(request)
+
+
 def commit(changes):
     # Stage all writes before replacing either representation. Restore on failure.
     done = []
@@ -348,7 +363,7 @@ def run(args):
              {"settings":base["settings"],"origins":base["origins"],"overrides":overrides})+"```\n"+END)
     require(block.count(START)==block.count(END)==1 and block.count("```")==2, "reserved Markdown marker")
     changes[view] = (md,(prefix+block+(suffix if md else "\n")).encode())
-    if args.resume:
+    if args.resume or (saved is not None and args.request and matches_draft(saved, digest, args.manual, req)):
         changes[draft] = (saved,None)
     root.mkdir(parents=True, exist_ok=True)
     commit(changes)

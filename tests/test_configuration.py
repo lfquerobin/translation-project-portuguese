@@ -87,6 +87,20 @@ class SetupCLI(unittest.TestCase):
         self.assertFalse((self.root/".config-draft.json").exists())
         self.assertEqual(self.cli()['settings']['formats'],["png"])
 
+    def test_direct_confirmation_cleans_only_matching_draft(self):
+        draft = self.root / ".config-draft.json"
+        self.cli(dict(REQUEST, confirm=False), "--save-draft")
+        before = draft.read_bytes()
+        self.cli(REQUEST, "--dry-run")
+        self.cli(dict(REQUEST, confirm=False), "--apply", error=True)
+        self.assertEqual(before, draft.read_bytes())
+        self.cli(REQUEST, "--apply")
+        self.assertFalse(draft.exists())
+        self.cli({"answers":{"reports":"none"}}, "--save-draft")
+        before = draft.read_bytes()
+        self.cli(REQUEST, "--apply")
+        self.assertEqual(before, draft.read_bytes())
+
     def test_stale(self):
         self.cli(REQUEST,"--apply")
         old=self.cli()['base']

@@ -1,5 +1,7 @@
 # Configurar uma obra de tradução
 
+Na versão 1.5.0 publicada, use `--resume --apply` para concluir uma configuração salva e remover o rascunho. A limpeza ao aplicar diretamente as mesmas respostas está disponível na versão de desenvolvimento.
+
 Para [jogos e visual novels](jogos.md), confirme a rota autorizada e o limite por linha.
 
 Para mangá, abra [as 60 escolhas de tradução e arte](manga-setup.md).
@@ -194,7 +196,7 @@ Registre uma exceção temporária com o identificador correspondente em `unit` 
 {"scope":"chapter","unit":"C03","answers":{"delivery":"localized","formats":["png"]}}
 ```
 
-Os alcances `volume`, `chapter`, `page` e `task` exigem um projeto já configurado e o identificador `unit`. Consulte `overrides` para a exceção correspondente. Para reutilizá-la, forneça novamente o mesmo par de alcance e identificador. Não misture `--save-draft` com `--apply`. Se a base mudar, reavalie as respostas antes de substituí-las.
+Os alcances `volume`, `chapter`, `page` e `task` exigem um projeto já configurado e o identificador `unit`. Consulte `overrides` para a exceção correspondente. Para reutilizá-la, forneça novamente o mesmo par de alcance e identificador. Não misture `--save-draft` com `--apply`. Ao confirmar com `--resume --apply`, o configurador remove o rascunho na mesma operação. A aplicação direta com `--request` também remove o rascunho atual quando a base, o modo e as respostas coincidem. A confirmação pode mudar. Simulações, falhas e pedidos diferentes preservam o arquivo. Se a base mudar, compare as escolhas com a configuração em uso e arquive o rascunho antes de iniciar outro.
 
 **CONFIG.md manual.** Sem Python, mantenha uma ficha legível com os campos abaixo. Atualize somente a parte acordada e guarde o histórico das decisões.
 
