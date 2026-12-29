@@ -132,6 +132,14 @@ Em trecho avulso, faça o mesmo dentro do recorte após as passagens pertinentes
 
 ## Validação após alterações no repositório
 
+### Sincronização com a skill
+
+Ao alterar instruções, modelos, formatos ou ferramentas, confira o comportamento equivalente na skill Literary Translation. Atualize os dois produtos na mesma tarefa quando a regra for comum. Preserve as diferenças de idioma, licenciamento e distribuição. Nunca copie arquivos privados da skill para este repositório.
+
+Após revisar o impacto, inclua as alterações no índice do Git e execute `python tools/conferir_sincronia.py --registrar`. Revise e inclua também `sincronia.sha256`. Execute o comando sem a opção para conferir. No repositório privado, confira o par com `python tools/check_sync.py`, registre a decisão e valide os pacotes. Se faltar acesso à skill, informe a pendência. A assinatura identifica mudanças e não comprova equivalência editorial.
+
+### Testes por impacto
+
 Escolha os testes pelo efeito da mudança, inclusive quando uma instrução em Markdown altera o comportamento. Combine as linhas aplicáveis. Registre o que mudou, os testes executados, os resultados e as limitações. Se houver dúvida sobre o impacto, amplie a cobertura para as modalidades expostas.
 
 | Mudança | Verificação antes da entrega |
