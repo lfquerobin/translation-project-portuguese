@@ -2,6 +2,21 @@
 
 Escolha a edição e o corte do vídeo, o idioma, o perfil e a modalidade (diálogo ou legenda acessível). Confirme o formato antes de começar. Trabalhe em cópia UTF-8. O comando abaixo analisa SRT, WebVTT, ASS, SSA, TTML e IMSC de texto. O fluxo de extração de documentos continua separado.
 
+## Retomada do cotejo
+
+1. Antes de processar um lote, confira a edição, a faixa e o registro privado da unidade. Use o registro existente ou crie um por unidade, como `privado/E01/progresso.md`. Mantenha rascunhos e pareceres já salvos.
+2. Teste um trecho curto. Grave a mídia diretamente em arquivo. Para ouvir, use reprodução ou entrada de áudio nativa compatível. Nunca despeje bytes, Base64 ou URLs de dados na saída textual, nem em partes. Retorne apenas caminhos, tempos, resultados breves e dúvidas. Guarde saídas extensas em arquivo.
+3. Atualize o registro após cada trecho, antes de mudar de etapa ou delegar e ao encontrar uma falha. Diferencie escuta, transcrição automática e leitura de legendas. Uma transcrição pode localizar dúvidas, mas não comprova escuta. Marque separadamente vozes de fundo e trechos inaudíveis.
+4. Se aparecer mídia codificada no texto, interrompa a operação imediatamente. Não repita a conversão nem recarregue a saída. Se outra operação falhar, só tente novamente após identificar o que mudou. Se a falha se repetir sem avanço, suspenda o método. Registre o erro resumido e a alternativa testada. Prossiga com tarefas independentes e indique o que ficou sem conferência.
+5. Após uma interrupção ou compactação, releia o registro antes de executar comandos de mídia. Verifique os arquivos e retome apenas os intervalos pendentes da etapa atual. Se a fonte ou a versão mudou, reavalie a cobertura afetada. Preserve a revisão final integral e separada.
+
+Exemplo de registro parcial para uma faixa de áudio fictícia
+
+| Unidade e versão | Faixa e etapa | Intervalo | Evidência | Pendência e próxima ação |
+| --- | --- | --- | --- | --- |
+| E01 v1 | 0:1 ja · cotejo inicial | 00:00–00:30 | Escuta direta concluída | Nenhuma neste intervalo |
+| E01 v1 | 0:1 ja · cotejo inicial | 00:30–01:00 | Transcrição local em trecho.txt | Saída textual de mídia interrompida. Ouvir o arquivo local e conferir a voz de fundo. |
+
 ## Perfis iniciais
 
 | Perfil | Caracteres por linha | Caracteres por segundo | Duração em ms |
