@@ -6,6 +6,8 @@ Para PSD, ORA, SVG e CBR, siga [arquivos de quadrinhos](docs/manga.md#arquivos-d
 
 Para legendas, áudio e roteiros, consulte o [fluxo audiovisual](docs/audiovisual.md). Preserve as marcações e confira a cópia final contra a fonte.
 
+Quando houver vídeo ou imagem no escopo, aplique automaticamente a [auditoria de cobertura visual](docs/audiovisual.md#auditoria-de-cobertura-visual). Exija busca independente de omissões e conferência integral da montagem antes da aprovação. Exclua o texto literário, inclusive em obras ilustradas.
+
 **Ao trabalhar com áudio ou vídeo**, mantenha a mídia em arquivo. Nunca imprima binários, Base64 ou URLs de dados em comandos, logs ou mensagens. Antes de cada lote e após uma compactação, leia o registro de progresso da unidade. Se uma ferramenta devolver mídia como texto ou repetir uma falha sem avanço, interrompa esse método, registre o impedimento e siga o [procedimento de retomada](docs/audiovisual.md#retomada-do-cotejo). Repasse a mesma orientação aos agentes.
 
 Para roteiros jogáveis e JSON do RPG Maker, siga [jogos e visual novels](docs/jogos.md). Preserve a lógica das escolhas e o limite de conhecimento de cada rota.

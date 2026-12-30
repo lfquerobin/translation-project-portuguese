@@ -1,5 +1,7 @@
 # Fluxo visual de mangás
 
+Antes da composição e ao reabrir a entrega, aplique a [auditoria de cobertura visual](audiovisual.md#auditoria-de-cobertura-visual) por página. Reaproveite os IDs das regiões da ficha de arte. Preserve o modo contratado.
+
 Comece com uma página autorizada e uma tradução revisada. Combine modo, formatos e sentido de leitura conforme o [guia de mangás](manga.md). Guarde os originais, fichas, recursos, provas e decisões de revisão em espaço privado. A composição trabalha em cópias locais. Nenhuma etapa traduz a página automaticamente.
 
 ## 1. Preparar o projeto

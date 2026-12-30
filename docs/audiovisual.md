@@ -17,6 +17,62 @@ Exemplo de registro parcial para uma faixa de áudio fictícia
 | E01 v1 | 0:1 ja · cotejo inicial | 00:00–00:30 | Escuta direta concluída | Nenhuma neste intervalo |
 | E01 v1 | 0:1 ja · cotejo inicial | 00:30–01:00 | Transcrição local em trecho.txt | Saída textual de mídia interrompida. Ouvir o arquivo local e conferir a voz de fundo. |
 
+## Auditoria de cobertura visual
+
+Ative este procedimento quando houver vídeo ou uma imagem a traduzir ou revisar. Ele complementa as dez passagens, os perfis e a revisão final. Não o aplique a prosa, roteiros ou legendas sem mídia, nem a arquivos usados apenas como suporte de texto. Em obras híbridas, trate só os recursos visuais no escopo acordado. Em jogos, respeite a rota liberada. Preserve os modos de mangá, as máscaras, a arte protegida e as escolhas da obra. Para imagens, use página e região no lugar de tempo, sem escuta, cortes ou movimento. Nunca recuse uma entrega textual por falta de vídeo.
+
+### Antes da tradução
+
+1. Veja a unidade inteira sem legendas externas, antes de usar a lista de falas como referência. Percorra inclusive silêncios, abertura, encerramento, créditos, prévia e cenas pós-créditos. Em revisões retroativas, preserve a entrega anterior e faça a busca inicial sem consultar suas marcações.
+2. Localize cortes e quadros intermediários. Examine transições, flashes, telas pequenas, reflexos, letreiros móveis, manuscritos, texto vertical, estilizado e inclinado. Amplie regiões e avance quadro a quadro onde houver dúvida. Em páginas, percorra cada quadro na ordem de leitura, incluindo margens e fundo.
+3. Use OCR local com os idiomas da cena quando disponível. Confira no original cada resultado, inclusive regiões sem reconhecimento. Registre idiomas, ferramenta, falhas e inspeção manual. Amostragem e OCR não comprovam cobertura integral.
+4. Para cada ocorrência, anote ID estável, intervalo, posição, original, classe, evidência e decisão. Distinga narrativa, emoção, humor, informação e decoração. Registre repetições em momentos diferentes. Marque como pendente o que não conseguir ler. Mesmo uma cena vazia requer registro de inspeção.
+5. Traduza conteúdo relevante, inclusive piadas, pensamentos e informação ausente do diálogo. Para cartas, mensagens e documentos, registre o texto inteiro, remetente, destinatário e ordem. Divida a tradução em blocos sincronizados com a leitura, preserve revelações e confronte o sentido com as falas simultâneas. Justifique toda preservação ou dispensa. Só dispense decoração sem função narrativa.
+
+### Montagem, auditoria e aprovação
+
+6. Posicione o texto perto da origem sem cobrir rostos, ações, balões ou falas. Ajuste família, corpo, cor, contraste, contorno, perspectiva e movimento ao quadro e ao formato. Verifique entrada, trajetória e saída. Teste a velocidade de leitura conjunta e os picos curtos, além da colisão. Para SRT sem posicionamento, resolva por segmentação e registre limitações.
+7. Além dos três papéis do V11+, designe um quarto agente independente só para omissões, sem acesso inicial ao inventário ou à tradução. Ele examina a fonte integral e salva sua própria lista antes da comparação. Registre nomes distintos, parecer, divergências e soluções. Em falta de agente, deixe a auditoria pendente. Não atribua revisão fictícia.
+8. Faça a segunda passagem completa com a legenda renderizada no vídeo ou a imagem final reaberta. Confira também partes sem eventos. Compare inventário, texto aprovado e cópia exibida. Reavalie alterações e sobreposições. Mantenha separadas a escuta direta e a transcrição.
+9. Após cada intervalo, salve o progresso em arquivo privado, sem substituir provas anteriores. Retome pelas lacunas. Mudanças de fonte ou entrega exigem revalidação das evidências afetadas antes de atualizar os hashes. Nunca reutilize a aprovação da versão anterior.
+10. Antes da aprovação, execute a conferência abaixo e a revisão final separada. Registre no cadastro uma pendência bloqueante se faltar cobertura, evidência ou tratamento. Guarde os resultados por dimensão visual, textual, auditiva e técnica. Só aprove com todas as dimensões aplicáveis concluídas, relatório da versão atual sem bloqueios e confirmação editorial. Um teste técnico isolado não libera a unidade seguinte.
+
+### Ferramentas e inventário
+
+Para inspecionar lotes menores, acrescente `--start-ms 20000 --end-ms 40000` a `scan` e use uma pasta nova por lote. Os tempos do índice seguem a linha do tempo do vídeo. Confira as fronteiras antes de unir os registros. O campo `technical.peaks` soma as velocidades dos eventos ativos em cada intervalo de sobreposição. Confira a leitura real de cada pico. Só use `no_audio_reason` para vídeo comprovadamente sem faixa de áudio. Nunca para uma escuta que ficou pendente.
+
+Em projetos estruturados, mantenha `imagens` e a revisão final parciais enquanto faltarem provas visuais. Para lacunas de escuta, mantenha o cotejo original parcial. Vincule o relatório à versão e guarde o parecer independente. Em projetos manuais, faça o mesmo no acompanhamento.
+
+Na CLI do guia, use os comandos abaixo. A pasta de quadros deve ser nova. Troque os caminhos pelos da unidade. Sem Tesseract, omita as duas últimas opções da primeira linha e faça inspeção manual. Para filme e série use `filme` e `serie`.
+
+~~~text
+traducao audiovisual scan episodio.mkv quadros --ffmpeg ffmpeg --ocr tesseract --languages jpn+eng
+traducao audiovisual visual episodio.mkv entrega.ass --profile anime --inventory visual.json --ffmpeg ffmpeg
+traducao audiovisual visual pagina.png pagina-final.png --profile image --inventory pagina.json
+~~~
+
+O primeiro comando salva quadros de cortes e intervalos de até meio segundo conforme a cadência disponível, índice JSONL com tempos e OCR opcional. Não marca intervalos concluídos. O segundo compara a cópia e o inventário. Use FFmpeg para conferir duração e, em ASS, colisões. Sem ele, documente as medições e a prova visual manual. Saída 1 indica bloqueios, 2 indica falha de leitura ou execução. O campo `ready_for_review` indica apenas que as verificações automáticas passaram.
+
+Exemplo parcial deliberadamente bloqueado. Use SHA-256 dos arquivos em bytes. Os intervalos são [início, fim) em milissegundos com nota de evidência. Preencha `raw` para a fonte, `omissions` para a busca independente, `rendered` para a montagem, `text` para o cotejo e `listened` só para escuta direta. Em imagens cada lista usa [0,1] por página, sem `listened`, com `region` na entrega em vez de `events`. Para textos abaixo da arte, referencie o bloco correspondente. Preserve a arte na modalidade contratada.
+
+~~~json
+{
+  "unit": "E01", "source_sha256": "", "output_sha256": "",
+  "duration_ms": 4000, "duration_evidence": "", "audio_track": "0:1 ja",
+  "reviewers": [], "independent_report": "", "final_review": "",
+  "technical_check": "", "layout_check": "", "simultaneous_check": "",
+  "raw": [[0,2000,"A01 · frame 12"]], "omissions": [], "rendered": [],
+  "text": [], "listened": [], "pending": ["A01"], "sign_styles": ["Placa"],
+  "items": [
+    {"id":"A01","range":[500,1900],"position":"x=300 y=200","kind":"emotion",
+     "original":"ありがとう","translation":"Obrigada","state":"translated",
+     "proof":"frame 12","events":[1]}
+  ]
+}
+~~~
+
+Use `plot/emotion/humor/info/decor` e `translated/pending/skip/keep`. Eventos são numerados a partir de 1 na ordem do arquivo, com o texto visível concatenado. Liste todos os estilos de placa em `sign_styles`. Em `skip`, inclua `reason`. Em `keep`, registre `reason`, `equivalent` e `basis` entre `proper_name`, `already_readable` e `nonverbal`. Justifique inventário vazio em `empty_reason` e documente cada alerta avaliado em `warning_review`. Evidências precisam ser verificadas na fonte. Os campos preenchidos não provam o trabalho.
+
 ## Perfis iniciais
 
 | Perfil | Caracteres por linha | Caracteres por segundo | Duração em ms |

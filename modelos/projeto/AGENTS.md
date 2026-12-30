@@ -1,5 +1,7 @@
 # Orientações da obra
 
+Com vídeo ou imagens no escopo, exija a [auditoria de cobertura visual](https://github.com/lfquerobin/translation-project-portuguese/blob/main/docs/audiovisual.md#auditoria-de-cobertura-visual) antes da aprovação. Guarde inventário e evidências em pasta privada. Exclua o texto literário.
+
 Em trabalhos audiovisuais, mantenha a mídia em arquivo. Nunca imprima binários, Base64 ou URLs de dados no terminal, em logs ou no chat. Registre por intervalo o que foi ouvido, transcrito e o que falta. Se sair mídia como texto ou uma falha se repetir sem avanço, pare esse método e registre a causa. Ao retomar, inclusive após compactação, leia primeiro o progresso salvo e continue pelas pendências da etapa atual. Siga o [procedimento de retomada](https://github.com/lfquerobin/translation-project-portuguese/blob/main/docs/audiovisual.md#retomada-do-cotejo) e repasse a regra aos agentes.
 
 Consulte a [configuração inicial](https://github.com/lfquerobin/translation-project-portuguese/blob/melhoria/manga-alinhamento-visual/docs/configuracao.md) para preparar, importar ou retomar preferências editoriais. Use o comando `traducao configurar --help` ou o configurador local. Em projetos manuais, registre as escolhas em `CONFIG.md`.

@@ -299,7 +299,8 @@ def renderer(path, executable):
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     events = [line for line in lines if line.startswith("Dialogue:")]
     header = "\n".join(line for line in lines if not line.startswith("Dialogue:"))
-    exe = str(Path(executable).resolve())
+    import shutil
+    exe = shutil.which(str(executable)) or str(Path(executable).resolve())
 
     def boxes(index, start, end):
         with tempfile.TemporaryDirectory() as folder:
@@ -383,8 +384,248 @@ def audit(cues, profile, source=None, glossary=None, render=None, **limits):
                 counts=Counter(item["code"] for item in issues), issues=issues)
 
 
+def digest(path):
+    import hashlib
+    with path.open("rb") as stream:
+        h = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1048576), b""):
+            h.update(chunk)
+        return h.hexdigest()
+
+
+def scan(source, folder, exe, ocr=None, languages="jpn+eng", start=0, end=None):
+    import subprocess
+    if start < 0 or (end is not None and end <= start):
+        raise ValueError("start_ms/end_ms")
+    seek = ["-ss", str(start / 1000)] if start else []
+    limit = ["-t", str((end-start)/1000)] if end is not None else []
+    folder.mkdir(parents=True, exist_ok=False)
+    select = r"select=isnan(prev_selected_t)+gt(scene\,0.25)+gte(t-prev_selected_t\,0.5),showinfo"
+    with (folder / "scan.log").open("wb") as log:
+        subprocess.run([str(exe), "-nostdin", "-hide_banner", "-n", *seek, *limit, "-i", str(source),
+                        "-map", "0:v:0", "-vf", select, "-vsync", "vfr", "-q:v", "2",
+                        str(folder / "%07d.jpg")], stderr=log, stdout=subprocess.DEVNULL, check=True)
+    count = 0
+    with (folder / "scan.log").open(encoding="utf8", errors="replace") as log, \
+            (folder / "index.jsonl").open("x", encoding="utf8") as out:
+        for line in log:
+            match = re.search(r"Parsed_showinfo.*?\bn:\s*(\d+).*?pts_time:\s*([-\d.e+]+)", line)
+            if not match:
+                continue
+            count += 1
+            frame = folder / f"{count:07}.jpg"
+            if not frame.is_file():
+                raise ValueError(frame.name)
+            row = dict(frame=frame.name, ms=start+round(float(match[2])*1000))
+            if ocr:
+                result = subprocess.run([str(ocr), str(frame), "stdout", "-l", languages, "--psm", "11"],
+                                        capture_output=True, check=True)
+                row["ocr"] = result.stdout.decode("utf8").strip()
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+            out.flush()
+    if not count or count != len(list(folder.glob("*.jpg"))):
+        raise ValueError("index.jsonl")
+    return dict(frames=count, index=str(folder / "index.jsonl"), source_sha256=digest(source))
+
+
+def filled(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def span(a, b, total):
+    return type(a) is int and type(b) is int and 0 <= a < b <= total
+
+
+def coverage(rows, total):
+    if not isinstance(rows, list):
+        raise ValueError("intervals")
+    gaps, cursor = [], 0
+    for a, b, note in sorted(rows):
+        if not span(a, b, total) or not filled(note):
+            raise ValueError("interval")
+        if a > cursor:
+            gaps.append([cursor, a])
+        cursor = max(b, cursor)
+    if cursor < total:
+        gaps.append([cursor, total])
+    covered = total-sum(b-a for a, b in gaps)
+    return dict(gaps=gaps, covered=covered, total=total, percent=100*covered/total)
+
+
+def reading_peaks(cues, limit):
+    changes, active = [], {}
+    for i, cue in enumerate(cues, 1):
+        if cue.end > cue.start:
+            changes.extend([(cue.start, 1, i), (cue.end, 0, i)])
+    previous, peaks = 0, []
+    for t, opening, i in sorted(changes):
+        rate = sum(active.values())
+        if t > previous and len(active) > 1 and rate > limit:
+            peaks.append(dict(start=previous, end=t, events=sorted(active), cps=round(rate, 2)))
+        if opening:
+            cue = cues[i-1]
+            visible = unicodedata.normalize("NFC", cue.text)
+            size = sum(c not in "\r\n" and unicodedata.category(c) != "Cf" for c in visible)
+            active[i] = size * 1000 / (cue.end - cue.start)
+        else:
+            active.pop(i)
+        previous = t
+    return peaks
+
+
+def visual_report(data, source, output, profile, exe=None):
+    issues, linked, ids = [], set(), set()
+    still = profile == "image"
+    total = 1 if still else data["duration_ms"]
+    if type(total) is not int or total < 1:
+        raise ValueError("duration_ms")
+    for key, path in (("source_sha256", source), ("output_sha256", output)):
+        if not path.stat().st_size or data.get(key) != digest(path):
+            issues.append(key)
+    if still and source.suffix.lower() not in {".jpg",".jpeg",".png",".webp",".avif",".bmp",".tiff",".tif",".svg",".ora",".psd"}:
+        raise ValueError("image")
+    if source.resolve() == output.resolve():
+        raise ValueError("output")
+    if not still and source.suffix.lower() in {".txt", ".md", ".epub", ".docx", ".srt", ".ass", ".vtt"}:
+        raise ValueError("video")
+    silent = not still and filled(data.get("no_audio_reason"))
+    if not still and exe:
+        import subprocess
+        probe = subprocess.run([str(exe), "-nostdin", "-hide_banner", "-i", str(source)],
+                               capture_output=True).stderr.decode("utf8", "replace")
+        if silent and "Audio:" in probe:
+            issues.append("audio_track")
+        m = re.search(r"Duration: (\d+):(\d+):(\d+)\.(\d\d)", probe)
+        if not m or "Video:" not in probe or abs(total - sum(int(n)*scale for n, scale in
+                zip(m.groups(), (3600000, 60000, 1000, 10)))) > 10:
+            issues.append("duration_ms")
+    people = data["reviewers"]
+    if (not isinstance(people, list) or len(people) != 4 or not all(map(filled, people))
+            or len({s.strip().casefold() for s in people}) != 4):
+        issues.append("reviewers")
+    required = ["unit", "independent_report", "final_review", "technical_check", "layout_check"]
+    if not still:
+        required += ["duration_evidence", "simultaneous_check"]
+        if not silent:
+            required.append("audio_track")
+    issues.extend(key for key in required if not filled(data.get(key)))
+    ranges = {}
+    for key in ["raw", "omissions", "rendered", "text"] + ([] if still or silent else ["listened"]):
+        ranges[key] = coverage(data.get(key, []), total)
+        if ranges[key]["gaps"]:
+            issues.append(key)
+    if not isinstance(data["items"], list):
+        raise ValueError("items")
+    if not data["items"] and not filled(data.get("empty_reason")):
+        issues.append("empty_reason")
+    if not isinstance(data["pending"], list):
+        raise ValueError("pending")
+    if data["pending"]:
+        issues.append("pending")
+    cues = [] if still else read(output)
+    qa = None
+    if not still:
+        qa = audit(cues, profile, render=renderer(output, exe) if exe and output.suffix.lower() == '.ass' else None)
+        if not cues or qa["errors"] or any(c.end > total for c in cues):
+            issues.append("technical")
+        qa["peaks"] = reading_peaks(cues, qa["limits"]["cps"])
+        if (qa["issues"] or qa["peaks"]) and not filled(data.get("warning_review")):
+            issues.append("warning_review")
+    counts = Counter()
+    for item in data["items"]:
+        key = item["id"]
+        if not filled(key) or key in ids:
+            raise ValueError("id")
+        ids.add(key)
+        if not all(filled(item.get(k)) for k in ("original", "position", "proof")):
+            issues.append(key + ":evidence")
+        if item["kind"] not in ("plot", "emotion", "humor", "info", "decor"):
+            raise ValueError(key + ":kind")
+        a, b = (0, 1) if still else item["range"]
+        if not span(a, b, total):
+            raise ValueError(key + ":range")
+        state = item["state"]
+        counts[state] += 1
+        if state == "skip":
+            if item["kind"] != "decor" or not filled(item.get("reason")):
+                issues.append(key + ":skip")
+            continue
+        if state == "keep":
+            if item.get("basis") not in ("already_readable", "nonverbal", "proper_name"):
+                issues.append(key + ":basis")
+            if not filled(item.get("reason")) or not filled(item.get("equivalent")):
+                issues.append(key + ":keep")
+            continue
+        if state != "translated" or not filled(item.get("translation")):
+            issues.append(key + ":pending")
+            continue
+        if still:
+            if not filled(item.get("region")):
+                issues.append(key + ":region")
+            continue
+        refs = item["events"]
+        if not isinstance(refs, list) or not refs or any(type(i) is not int or not 1 <= i <= len(cues)
+                                                       for i in refs) or len(set(refs)) != len(refs):
+            issues.append(key + ":events")
+            continue
+        selected = [cues[i-1] for i in refs]
+        linked.update(refs)
+        if (any(c.end <= a or c.start >= b for c in selected)
+                or any(x.start > y.start for x, y in zip(selected, selected[1:]))):
+            issues.append(key + ":timing")
+        if " ".join(" ".join(c.text for c in selected).split()) != " ".join(item["translation"].split()):
+            issues.append(key + ":text")
+    if output.suffix.lower() == ".ass" and not still:
+        styles = data.get("sign_styles", ["Placa", "Sign", "Signs"])
+        if not isinstance(styles, list) or not styles or not all(map(filled, styles)):
+            raise ValueError("sign_styles")
+        for i, cue in enumerate(cues, 1):
+            if cue.controls[0]["style"] in styles and i not in linked:
+                issues.append(f"unlinked:{i}")
+    if still:
+        qa = dict(evidence=data.get("technical_check"), layout=data.get("layout_check"))
+    return dict(unit=data.get("unit"), visual={k: ranges[k] for k in ("raw", "omissions", "rendered")},
+                inventory=dict(counts), text=ranges["text"], audio=ranges.get("listened"),
+                technical=qa, pending=data["pending"], blockers=issues, ready_for_review=not issues)
+
+
+def visual_main(argv):
+    import subprocess
+    p = argparse.ArgumentParser()
+    p.add_argument("action", choices=["scan", "visual"])
+    p.add_argument("source", type=Path)
+    p.add_argument("output", type=Path)
+    p.add_argument("--inventory", type=Path)
+    p.add_argument("--profile", choices=[*PROFILES, "image"])
+    p.add_argument("--ffmpeg", type=Path)
+    p.add_argument("--ocr", type=Path)
+    p.add_argument("--languages", default="jpn+eng")
+    p.add_argument("--start-ms", type=int, default=0)
+    p.add_argument("--end-ms", type=int)
+    args = p.parse_args(argv)
+    try:
+        if args.action == "scan":
+            if not args.ffmpeg:
+                p.error("--ffmpeg")
+            result = scan(args.source, args.output, args.ffmpeg, args.ocr, args.languages,
+                          args.start_ms, args.end_ms)
+        else:
+            if not args.inventory or not args.profile:
+                p.error("--inventory --profile")
+            data = json.loads(args.inventory.read_text(encoding="utf-8-sig"))
+            result = visual_report(data, args.source, args.output, args.profile, args.ffmpeg)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.CalledProcessError) as exc:
+        p.error(str(exc))
+    print(json.dumps(result, indent=2))
+    return int(bool(result.get("blockers")))
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    import sys
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("scan", "visual"):
+        return visual_main(argv)
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Vídeos e imagens — scan --help / visual --help")
     parser.add_argument("file", metavar="arquivo", type=Path)
     parser.add_argument("--perfil", dest="profile", required=True, choices=PROFILES)
     parser.add_argument("--fonte", dest="source", type=Path)
