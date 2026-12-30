@@ -37,6 +37,21 @@ Ative este procedimento quando houver vídeo ou uma imagem a traduzir ou revisar
 9. Após cada intervalo, salve o progresso em arquivo privado, sem substituir provas anteriores. Retome pelas lacunas. Mudanças de fonte ou entrega exigem revalidação das evidências afetadas antes de atualizar os hashes. Nunca reutilize a aprovação da versão anterior.
 10. Antes da aprovação, execute a conferência abaixo e a revisão final separada. Registre no cadastro uma pendência bloqueante se faltar cobertura, evidência ou tratamento. Guarde os resultados por dimensão visual, textual, auditiva e técnica. Só aprove com todas as dimensões aplicáveis concluídas, relatório da versão atual sem bloqueios e confirmação editorial. Um teste técnico isolado não libera a unidade seguinte.
 
+### Independência e evidências · 1.19.1
+
+Antes de abrir registros anteriores, o coordenador cria uma sessão privada por corte ou página. Só o coordenador lê o histórico editorial. Em retomadas, cada revisor independente consulta apenas seu próprio registro técnico. Separe intervalos e estado em `technical/progress.json` das observações em `editorial/`. Use contextos novos sem histórico herdado, pastas individuais e instruções neutras. Pastas não restringem acesso por si. Se alguém viu respostas ou pistas, preserve o registro como exposto, identifique os trechos e refaça-os com outro revisor sem acesso a essas pistas. Reabra a sessão se já houver selo comprometido.
+
+~~~text
+traducao audiovisual prepare episodio.mkv sessao --profile anime --ffmpeg ffmpeg
+traducao audiovisual freeze sessao omissions
+~~~
+
+Para imagem use `prepare pagina.png pagina --profile image`. Antes de comparar as decisões, sele cada `<função>/report.json` com `freeze` na sessão correspondente. Use `draft`, `meaning`, `literary`, `omissions`, nessa ordem em `reviewers` (IDs reais distintos). Cada parecer traz `agent`, `source_sha256` de `session.json`, `finding` específico e `exposed: false` somente se independente. Em `omissions`, antes de ver a legenda, meça na fonte e inclua `"measurements":{"A":{"original":"駅","first":"f25","last":"f49","range":[1000,2000]}}`. Use início inclusivo e fim exclusivo. Para imagem indique a região em `first` e omita `last` e `range`. Concilie todos os IDs. No inventário da sessão, grave em `seals` o SHA-256 retornado por função. Confira a autenticidade dos pareceres.
+
+Teste a reprodução e registre em `listening_test` o que ouviu na faixa selecionada (`audio_track` como `0:1 ja`). Decodificar dois segundos não prova escuta. Em transições e texto breve use `scan --focus` com início e fim delimitados para obter todos os quadros. OCR falho ou com menos de quatro caracteres aciona nova tentativa com contraste, ampliação e rotação. Confira as duas leituras manualmente.
+
+Revise `timings` nas duas direções. Abaixo de 70% em qualquer uma, explique em `timing_reason`. Sem interseção, corrija. Só compartilhe eventos se o grupo tiver referências idênticas e o mesmo `group_reason` fundamentado. Para documentos (`document: true`) e legendas de placa com 80 caracteres ou mais, compare versões distintas em `live_text` e `pause_text` e justifique em `choice_reason`. Priorize enredo e emoção, depois humor, informação e decoração. Compare duração, intensidade e excesso de caracteres de cada pico. Registre em `decisions` uma justificativa por chave de `technical.required_decisions`, inclusive picos. Descreva verificações e revisão final, vincule `reviewed_sha256` à entrega revisada. Cada execução válida de `visual`, inclusive com bloqueios, preserva cópia, inventário e resultado em `versions/`. Confira o resultado antes de promover uma versão.
+
 ### Ferramentas e inventário
 
 Para inspecionar lotes menores, acrescente `--start-ms 20000 --end-ms 40000` a `scan` e use uma pasta nova por lote. Os tempos do índice seguem a linha do tempo do vídeo. Confira as fronteiras antes de unir os registros. O campo `technical.peaks` soma as velocidades dos eventos ativos em cada intervalo de sobreposição. Confira a leitura real de cada pico. Só use `no_audio_reason` para vídeo comprovadamente sem faixa de áudio. Nunca para uma escuta que ficou pendente.
@@ -47,11 +62,11 @@ Na CLI do guia, use os comandos abaixo. A pasta de quadros deve ser nova. Troque
 
 ~~~text
 traducao audiovisual scan episodio.mkv quadros --ffmpeg ffmpeg --ocr tesseract --languages jpn+eng
-traducao audiovisual visual episodio.mkv entrega.ass --profile anime --inventory visual.json --ffmpeg ffmpeg
-traducao audiovisual visual pagina.png pagina-final.png --profile image --inventory pagina.json
+traducao audiovisual visual episodio.mkv entrega.ass --profile anime --inventory sessao/visual.json --ffmpeg ffmpeg
+traducao audiovisual visual pagina.png pagina-final.png --profile image --inventory pagina/pagina.json
 ~~~
 
-O primeiro comando salva quadros de cortes e intervalos de até meio segundo conforme a cadência disponível, índice JSONL com tempos e OCR opcional. Não marca intervalos concluídos. O segundo compara a cópia e o inventário. Use FFmpeg para conferir duração e, em ASS, colisões. Sem ele, documente as medições e a prova visual manual. Saída 1 indica bloqueios, 2 indica falha de leitura ou execução. O campo `ready_for_review` indica apenas que as verificações automáticas passaram.
+O primeiro comando salva quadros de cortes e intervalos de até meio segundo conforme a cadência disponível, índice JSONL com tempos e OCR opcional. Não marca intervalos concluídos. O segundo compara a cópia e o inventário. Use FFmpeg para conferir duração e, em ASS, colisões. Sem ele, o vídeo permanece parcial. Saída 1 indica bloqueios, 2 indica falha de leitura ou execução. O campo `ready_for_review` indica apenas que as verificações automáticas passaram.
 
 Exemplo parcial deliberadamente bloqueado. Use SHA-256 dos arquivos em bytes. Os intervalos são [início, fim) em milissegundos com nota de evidência. Preencha `raw` para a fonte, `omissions` para a busca independente, `rendered` para a montagem, `text` para o cotejo e `listened` só para escuta direta. Em imagens cada lista usa [0,1] por página, sem `listened`, com `region` na entrega em vez de `events`. Para textos abaixo da arte, referencie o bloco correspondente. Preserve a arte na modalidade contratada.
 
@@ -71,7 +86,7 @@ Exemplo parcial deliberadamente bloqueado. Use SHA-256 dos arquivos em bytes. Os
 }
 ~~~
 
-Use `plot/emotion/humor/info/decor` e `translated/pending/skip/keep`. Eventos são numerados a partir de 1 na ordem do arquivo, com o texto visível concatenado. Liste todos os estilos de placa em `sign_styles`. Em `skip`, inclua `reason`. Em `keep`, registre `reason`, `equivalent` e `basis` entre `proper_name`, `already_readable` e `nonverbal`. Justifique inventário vazio em `empty_reason` e documente cada alerta avaliado em `warning_review`. Evidências precisam ser verificadas na fonte. Os campos preenchidos não provam o trabalho.
+Use `plot/emotion/humor/info/decor` e `translated/pending/skip/keep`. Eventos são numerados a partir de 1 na ordem do arquivo, com o texto visível concatenado. Liste todos os estilos de placa em `sign_styles`. Em `skip`, inclua `reason`. Em `keep`, registre `reason`, `equivalent` e `basis` entre `proper_name`, `already_readable` e `nonverbal`. Justifique inventário vazio em `empty_reason` e documente cada alerta avaliado em `decisions`. Evidências precisam ser verificadas na fonte. Os campos preenchidos não provam o trabalho.
 
 ## Perfis iniciais
 

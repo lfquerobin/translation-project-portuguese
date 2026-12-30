@@ -393,14 +393,169 @@ def digest(path):
         return h.hexdigest()
 
 
-def scan(source, folder, exe, ocr=None, languages="jpn+eng", start=0, end=None):
+ROLES = ("draft", "meaning", "literary", "omissions")
+PRIORITY = {"plot": 1, "emotion": 1, "humor": 2, "info": 3, "decor": 4}
+
+
+def detail(value):
+    return filled(value) and len(value.strip()) >= 12 and len(set(value.casefold())) >= 5
+
+
+def probe_media(source, exe):
     import subprocess
-    if start < 0 or (end is not None and end <= start):
+    if not exe:
+        return dict(video=False, audio=None, decoded=False)
+    proc = subprocess.run([str(exe), "-nostdin", "-hide_banner", "-xerror", "-i", str(source),
+                           "-map", "0:v:0", "-map", "0:a?", "-t", "2", "-f", "null", "-"],
+                          capture_output=True, timeout=90)
+    log = proc.stderr.decode("utf8", "replace").split("Stream mapping:")[0]
+    m = re.search(r"Duration: (\d+):(\d+):(\d+)\.(\d\d)", log)
+    duration = sum(int(n)*s for n, s in zip(m.groups(), (3600000, 60000, 1000, 10))) if m else None
+    tracks = re.findall(r"Stream #(0:\d+)[^\n]*?: Audio:", log)
+    return dict(video="Video:" in log, audio=tracks, duration_ms=duration,
+                decoded=proc.returncode == 0 and "Video:" in log)
+
+
+def write_new(path, value):
+    with path.open("x", encoding="utf8", newline="\n") as f:
+        json.dump(value, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def prepare(source, root, exe, still=False):
+    probe = {"image": True} if still else probe_media(source, exe)
+    info = dict(source_sha256=digest(source), probe=probe)
+    root.mkdir(parents=True, exist_ok=False)
+    write_new(root/"session.json", info)
+    for name in (*ROLES, "technical", "editorial", "sealed", "versions"):
+        (root/name).mkdir()
+    write_new(root/"technical"/"progress.json", {"batches": []})
+    return info
+
+
+def check_report(row, role, source_hash):
+    person = row["agent"].strip().casefold()
+    labels = {*ROLES, "redacao", "redação", "sentido", "literaria", "literária", "omissoes",
+              "omissões", "translator", "reviewer", "auditor"}
+    if (not person or person in labels or row["source_sha256"] != source_hash or
+            not detail(row["finding"]) or row.get("exposed") is not False):
+        raise ValueError("review:" + role)
+    if role == "omissions" and not isinstance(row["measurements"], dict):
+        raise ValueError("measurements")
+    return person
+
+
+def freeze(root, role):
+    session = json.loads((root/"session.json").read_bytes())
+    path = root/role/"report.json"
+    row = json.loads(path.read_bytes())
+    check_report(row, role, session["source_sha256"])
+    target = root/"sealed"/(role+".json")
+    write_new(target, row)
+    return dict(role=role, sha256=digest(target))
+
+
+def evidence(root, data, issues):
+    rows, people, findings = {}, set(), set()
+    for role in ROLES:
+        try:
+            path = root/"sealed"/(role+".json")
+            raw = path.read_bytes()
+            import hashlib
+            if hashlib.sha256(raw).hexdigest() != data["seals"][role]:
+                raise ValueError(role)
+            row = json.loads(raw)
+            person = check_report(row, role, data["source_sha256"])
+            if (person in people or row["finding"].strip() in findings
+                    or row["agent"] != data["reviewers"][ROLES.index(role)]):
+                raise ValueError(role)
+            rows[role] = row
+            people.add(person)
+            findings.add(row["finding"].strip())
+        except (AttributeError, OSError, ValueError, TypeError, IndexError, KeyError):
+            issues.append("seal:" + role)
+    if not detail(data.get("final_review")) or data.get("reviewed_sha256") != data["output_sha256"]:
+        issues.append("final_evidence")
+    return rows.get("omissions", {}).get("measurements", {})
+
+
+def overlap(a, b, selected):
+    cursor, common, shown = -1, 0, 0
+    for cue in sorted(selected, key=lambda c: c.start):
+        left = max(cursor, cue.start)
+        shown += max(0, cue.end-left)
+        common += max(0, min(cue.end, b)-max(a, left))
+        cursor = max(cursor, cue.end)
+    return dict(source=[a, b], display=[[c.start, c.end] for c in selected],
+                common_ms=common, source_pct=100*common/(b-a), display_pct=100*common/max(1, shown))
+
+
+def decisions(qa, data, links, issues):
+    required = {}
+    for warning in qa["issues"]:
+        code = f"{warning['code']}:{warning['cue']}"
+        required[code] = [warning["cue"]]
+    for peak in qa["peaks"]:
+        peak["duration_ms"] = peak["end"] - peak["start"]
+        peak["priority"] = min((PRIORITY[k] for n in peak["events"] for k in links.get(n, [])),
+                               default=3)
+        peak["excess_chars"] = round((peak["cps"]-qa["limits"]["cps"])*peak["duration_ms"]/1000, 2)
+        required[f"peak:{peak['start']}-{peak['end']}"] = peak["events"]
+    qa["over_limit_ms"] = sum(p["duration_ms"] for p in qa["peaks"])
+    qa["review_order"] = [p["start"] for p in sorted(qa["peaks"],
+                          key=lambda x: (x["priority"], -x["excess_chars"]))]
+    for code in required:
+        if not detail(data.get("decisions", {}).get(code)):
+            issues.append("decision:" + code)
+    qa["required_decisions"] = required
+
+
+def archive(root, output, inventory, result):
+    import shutil
+    import tempfile
+    base = root/"versions"
+    expected = digest(output)
+    if "output_sha256" not in result["blockers"] and expected != inventory["output_sha256"]:
+        raise ValueError("changed output")
+    folder = Path(tempfile.mkdtemp(prefix=expected[:12]+"-", dir=base))
+    copy = folder/("delivery"+output.suffix)
+    shutil.copyfile(output, copy)
+    if digest(copy) != expected:
+        raise ValueError("archive")
+    write_new(folder/"inventory.json", inventory)
+    write_new(folder/"result.json", result)
+    return folder.name
+
+
+def retry_ocr(exe, ocr, frame, languages):
+    import subprocess
+    cmd = [str(ocr), str(frame), "stdout", "-l", languages, "--psm", "11"]
+    first = subprocess.run(cmd, capture_output=True, timeout=60)
+    text = first.stdout.decode("utf8", "replace").strip()
+    row = dict(ocr=text)
+    if first.returncode or len(text) < 4:
+        filtered = subprocess.run([str(exe), "-nostdin", "-v", "error", "-i", str(frame),
+                                   "-vf", "format=gray,eq=contrast=1.6,scale=iw*2:ih*2,transpose=1",
+                                   "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "-"],
+                                  check=True, capture_output=True, timeout=60)
+        alt = subprocess.run([str(ocr), "stdin", "stdout", "-l", languages, "--psm", "6"],
+                             input=filtered.stdout, capture_output=True, timeout=60)
+        row.update(ocr_retry=alt.stdout.decode("utf8", "replace").strip(),
+                   manual=True, ocr_status=[first.returncode, alt.returncode])
+    return row
+
+
+def scan(source, folder, exe, ocr=None, languages="jpn+eng", start=0, end=None, focus=False):
+    import subprocess
+    if start < 0 or (focus and end is None) or (end is not None and end <= start):
         raise ValueError("start_ms/end_ms")
     seek = ["-ss", str(start / 1000)] if start else []
     limit = ["-t", str((end-start)/1000)] if end is not None else []
     folder.mkdir(parents=True, exist_ok=False)
-    select = r"select=isnan(prev_selected_t)+gt(scene\,0.25)+gte(t-prev_selected_t\,0.5),showinfo"
+    select = (r"select=isnan(prev_selected_t)+gt(scene\,0.25)+gte(t-prev_selected_t\,0.5)"
+              r"+gt(scene\,0.04)*gte(t-prev_selected_t\,0.12),showinfo")
+    if focus:
+        select = "showinfo"
     with (folder / "scan.log").open("wb") as log:
         subprocess.run([str(exe), "-nostdin", "-hide_banner", "-n", *seek, *limit, "-i", str(source),
                         "-map", "0:v:0", "-vf", select, "-vsync", "vfr", "-q:v", "2",
@@ -418,9 +573,7 @@ def scan(source, folder, exe, ocr=None, languages="jpn+eng", start=0, end=None):
                 raise ValueError(frame.name)
             row = dict(frame=frame.name, ms=start+round(float(match[2])*1000))
             if ocr:
-                result = subprocess.run([str(ocr), str(frame), "stdout", "-l", languages, "--psm", "11"],
-                                        capture_output=True, check=True)
-                row["ocr"] = result.stdout.decode("utf8").strip()
+                row.update(retry_ocr(exe, ocr, frame, languages))
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             out.flush()
     if not count or count != len(list(folder.glob("*.jpg"))):
@@ -473,7 +626,7 @@ def reading_peaks(cues, limit):
     return peaks
 
 
-def visual_report(data, source, output, profile, exe=None):
+def visual_report(data, source, output, profile, exe=None, root=None):
     issues, linked, ids = [], set(), set()
     still = profile == "image"
     total = 1 if still else data["duration_ms"]
@@ -489,26 +642,41 @@ def visual_report(data, source, output, profile, exe=None):
     if not still and source.suffix.lower() in {".txt", ".md", ".epub", ".docx", ".srt", ".ass", ".vtt"}:
         raise ValueError("video")
     silent = not still and filled(data.get("no_audio_reason"))
-    if not still and exe:
-        import subprocess
-        probe = subprocess.run([str(exe), "-nostdin", "-hide_banner", "-i", str(source)],
-                               capture_output=True).stderr.decode("utf8", "replace")
-        if silent and "Audio:" in probe:
+    if not still:
+        probe = probe_media(source, exe)
+        if not probe["decoded"] or not probe.get("duration_ms") or abs(total-probe["duration_ms"]) > 10:
+            issues.append("media_probe")
+        tracks = probe.get("audio")
+        if silent and (not probe["decoded"] or tracks != [] or not detail(data["no_audio_reason"])):
             issues.append("audio_track")
-        m = re.search(r"Duration: (\d+):(\d+):(\d+)\.(\d\d)", probe)
-        if not m or "Video:" not in probe or abs(total - sum(int(n)*scale for n, scale in
-                zip(m.groups(), (3600000, 60000, 1000, 10)))) > 10:
-            issues.append("duration_ms")
+            silent = False
+        if not silent and tracks is not None and str(data.get("audio_track", "")).split(" ")[0] not in tracks:
+            issues.append("audio_track")
+        if not silent and not detail(data.get("listening_test")):
+            issues.append("listening_test")
     people = data["reviewers"]
     if (not isinstance(people, list) or len(people) != 4 or not all(map(filled, people))
             or len({s.strip().casefold() for s in people}) != 4):
         issues.append("reviewers")
+    if root is None:
+        root = output.parent
+    if not (root/"session.json").is_file():
+        issues.append("prepare")
+    else:
+        session = json.loads((root/"session.json").read_bytes())
+        if session.get("source_sha256") != data.get("source_sha256"):
+            issues.append("session_source")
+    measures = evidence(root, data, issues)
+    timings, owners, links, priorities = {}, {}, {}, {}
     required = ["unit", "independent_report", "final_review", "technical_check", "layout_check"]
     if not still:
         required += ["duration_evidence", "simultaneous_check"]
         if not silent:
             required.append("audio_track")
     issues.extend(key for key in required if not filled(data.get(key)))
+    for key in ("technical_check", "layout_check", "independent_report", "simultaneous_check"):
+        if key in required and not detail(data.get(key)):
+            issues.append(key + ":detail")
     ranges = {}
     for key in ["raw", "omissions", "rendered", "text"] + ([] if still or silent else ["listened"]):
         ranges[key] = coverage(data.get(key, []), total)
@@ -529,8 +697,6 @@ def visual_report(data, source, output, profile, exe=None):
         if not cues or qa["errors"] or any(c.end > total for c in cues):
             issues.append("technical")
         qa["peaks"] = reading_peaks(cues, qa["limits"]["cps"])
-        if (qa["issues"] or qa["peaks"]) and not filled(data.get("warning_review")):
-            issues.append("warning_review")
     counts = Counter()
     for item in data["items"]:
         key = item["id"]
@@ -544,21 +710,31 @@ def visual_report(data, source, output, profile, exe=None):
         a, b = (0, 1) if still else item["range"]
         if not span(a, b, total):
             raise ValueError(key + ":range")
+        priorities[key] = PRIORITY[item["kind"]]
+        measurement = measures.get(key, {})
+        if (not isinstance(measurement, dict) or not filled(measurement.get("first"))
+                or measurement.get("original") != item["original"]
+                or (not still and (measurement.get("range") != [a, b] or not filled(measurement.get("last"))))):
+            issues.append(key + ":measurement")
         state = item["state"]
         counts[state] += 1
         if state == "skip":
-            if item["kind"] != "decor" or not filled(item.get("reason")):
+            if item["kind"] != "decor" or not detail(item.get("reason")):
                 issues.append(key + ":skip")
             continue
         if state == "keep":
             if item.get("basis") not in ("already_readable", "nonverbal", "proper_name"):
                 issues.append(key + ":basis")
-            if not filled(item.get("reason")) or not filled(item.get("equivalent")):
+            if not detail(item.get("reason")) or not filled(item.get("equivalent")):
                 issues.append(key + ":keep")
             continue
         if state != "translated" or not filled(item.get("translation")):
             issues.append(key + ":pending")
             continue
+        if item.get("document") or (not still and len(item["translation"]) >= 80):
+            if (not all(detail(item.get(k)) for k in ("live_text", "pause_text", "choice_reason"))
+                    or item["live_text"].strip() == item["pause_text"].strip()):
+                issues.append(key + ":alternatives")
         if still:
             if not filled(item.get("region")):
                 issues.append(key + ":region")
@@ -570,11 +746,26 @@ def visual_report(data, source, output, profile, exe=None):
             continue
         selected = [cues[i-1] for i in refs]
         linked.update(refs)
+        timings[key] = stats = overlap(a, b, selected)
+        if min(stats["source_pct"], stats["display_pct"]) < 70 and not detail(item.get("timing_reason")):
+            issues.append(key + ":overlap")
+        for n in refs:
+            links.setdefault(n, []).append(item["kind"])
+            if n in owners:
+                other = owners[n]
+                if (not detail(item.get("group_reason")) or item.get("group_reason") != other.get("group_reason")
+                        or other["events"] != refs):
+                    issues.append(f"duplicate:{n}")
+            owners[n] = item
         if (any(c.end <= a or c.start >= b for c in selected)
                 or any(x.start > y.start for x, y in zip(selected, selected[1:]))):
             issues.append(key + ":timing")
         if " ".join(" ".join(c.text for c in selected).split()) != " ".join(item["translation"].split()):
             issues.append(key + ":text")
+    for missing in sorted(set(measures)-ids):
+        issues.append(missing + ":unmapped")
+    if not still:
+        decisions(qa, data, links, issues)
     if output.suffix.lower() == ".ass" and not still:
         styles = data.get("sign_styles", ["Placa", "Sign", "Signs"])
         if not isinstance(styles, list) or not styles or not all(map(filled, styles)):
@@ -585,16 +776,18 @@ def visual_report(data, source, output, profile, exe=None):
     if still:
         qa = dict(evidence=data.get("technical_check"), layout=data.get("layout_check"))
     return dict(unit=data.get("unit"), visual={k: ranges[k] for k in ("raw", "omissions", "rendered")},
-                inventory=dict(counts), text=ranges["text"], audio=ranges.get("listened"),
+                inventory=dict(counts), timings=timings, priorities=priorities,
+                text=ranges["text"], audio=ranges.get("listened"),
                 technical=qa, pending=data["pending"], blockers=issues, ready_for_review=not issues)
 
 
 def visual_main(argv):
     import subprocess
     p = argparse.ArgumentParser()
-    p.add_argument("action", choices=["scan", "visual"])
+    p.add_argument("action", choices=["scan", "visual", "prepare", "freeze"])
     p.add_argument("source", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument("--focus", action="store_true")
     p.add_argument("--inventory", type=Path)
     p.add_argument("--profile", choices=[*PROFILES, "image"])
     p.add_argument("--ffmpeg", type=Path)
@@ -604,17 +797,30 @@ def visual_main(argv):
     p.add_argument("--end-ms", type=int)
     args = p.parse_args(argv)
     try:
-        if args.action == "scan":
+        if args.action == "prepare":
+            if not args.profile:
+                p.error("--profile")
+            result = prepare(args.source, args.output, args.ffmpeg, args.profile == "image")
+        elif args.action == "freeze":
+            if str(args.output) not in ROLES:
+                p.error("draft / meaning / literary / omissions")
+            result = freeze(args.source, str(args.output))
+        elif args.action == "scan":
             if not args.ffmpeg:
                 p.error("--ffmpeg")
             result = scan(args.source, args.output, args.ffmpeg, args.ocr, args.languages,
-                          args.start_ms, args.end_ms)
+                          args.start_ms, args.end_ms, args.focus)
         else:
             if not args.inventory or not args.profile:
                 p.error("--inventory --profile")
             data = json.loads(args.inventory.read_text(encoding="utf-8-sig"))
-            result = visual_report(data, args.source, args.output, args.profile, args.ffmpeg)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.CalledProcessError) as exc:
+            root = args.inventory.resolve().parent
+            result = visual_report(data, args.source, args.output, args.profile, args.ffmpeg, root)
+            if (root/"session.json").is_file():
+                if (root/"versions").resolve() != root/"versions":
+                    raise ValueError("versions")
+                archive(root, args.output, data, result)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError) as exc:
         p.error(str(exc))
     print(json.dumps(result, indent=2))
     return int(bool(result.get("blockers")))
@@ -623,7 +829,7 @@ def visual_main(argv):
 def main(argv=None):
     import sys
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in ("scan", "visual"):
+    if argv and argv[0] in ("scan", "visual", "prepare", "freeze"):
         return visual_main(argv)
     parser = argparse.ArgumentParser(description=__doc__, epilog="Vídeos e imagens — scan --help / visual --help")
     parser.add_argument("file", metavar="arquivo", type=Path)
