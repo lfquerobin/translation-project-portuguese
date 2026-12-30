@@ -527,13 +527,13 @@ def archive(root, output, inventory, result):
     return folder.name
 
 
-def retry_ocr(exe, ocr, frame, languages):
+def retry_ocr(exe, ocr, frame, languages, force=False):
     import subprocess
     cmd = [str(ocr), str(frame), "stdout", "-l", languages, "--psm", "11"]
     first = subprocess.run(cmd, capture_output=True, timeout=60)
     text = first.stdout.decode("utf8", "replace").strip()
     row = dict(ocr=text)
-    if first.returncode or len(text) < 4:
+    if force or first.returncode or len(text) < 4:
         filtered = subprocess.run([str(exe), "-nostdin", "-v", "error", "-i", str(frame),
                                    "-vf", "format=gray,eq=contrast=1.6,scale=iw*2:ih*2,transpose=1",
                                    "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "-"],
@@ -573,7 +573,7 @@ def scan(source, folder, exe, ocr=None, languages="jpn+eng", start=0, end=None, 
                 raise ValueError(frame.name)
             row = dict(frame=frame.name, ms=start+round(float(match[2])*1000))
             if ocr:
-                row.update(retry_ocr(exe, ocr, frame, languages))
+                row.update(retry_ocr(exe, ocr, frame, languages, force=focus))
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             out.flush()
     if not count or count != len(list(folder.glob("*.jpg"))):

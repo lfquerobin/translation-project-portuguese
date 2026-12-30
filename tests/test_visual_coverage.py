@@ -253,6 +253,10 @@ class Coverage(unittest.TestCase):
             self.assertTrue(result["manual"])
             self.assertIn("transpose", " ".join(run.call_args_list[1].args[0]))
             self.assertEqual(run.call_args.kwargs["input"], b"filtered")
+        responses[0].stdout = b"long but unreliable"
+        with patch("subprocess.run", side_effect=responses):
+            self.assertEqual(retry("ffmpeg", "ocr", self.src, "jpn", force=True)["ocr_retry"],
+                             "candidate")
 
     def test_image_only(self):
         self.src = self.src.rename(self.src.with_suffix(".png"))
