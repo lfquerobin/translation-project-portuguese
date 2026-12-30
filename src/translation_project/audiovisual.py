@@ -28,6 +28,9 @@ class Cue:
     style: dict | None = None
     canvas: tuple = (384, 288)
     placed: bool = False
+    art: tuple = ()
+    replica: int = 0
+    invalid: bool = False
 
 
 def millis(value, kind):
@@ -43,7 +46,7 @@ def millis(value, kind):
     return ((int(h) * 60 + int(m)) * 60 + int(s)) * 1000 + int(f.ljust(3, "0"))
 
 
-def ass_events(data):
+def ass_events(data, errors=None, *, drawings=False):
     section = ""
     fields = []
     styles = {}
@@ -67,34 +70,41 @@ def ass_events(data):
                 raise ValueError(f"Estilo inválido na linha {n}")
             styles[style["name"]] = style
         elif key == "Dialogue" and section == "[events]":
-            parts = body.lstrip().split(",", max(0, len(fields) - 1))
-            row = dict(zip(fields, parts))
-            if (len(parts) != len(fields) or fields[-1:] != ["text"]
-                    or not {"start", "end", "style"} <= row.keys()):
-                raise ValueError(f"Evento ASS inválido na linha {n}")
-            raw = row.pop("text")
-            start = millis(row.pop("start"), ".ass")
-            end = millis(row.pop("end"), ".ass")
-            tags = OVERRIDE.findall(raw)
-            if ((styles and row["style"] not in styles)
-                    or not re.fullmatch(r"-?\d+", row.get("layer","0").strip())
-                    or re.search(r"[{}]", OVERRIDE.sub("", raw))
-                    or any(t.count("(") != t.count(")") for t in tags if "\\" in t)
-                    or re.search(r"\\an(?![1-9](?!\d))", "".join(tags))):
-                raise ValueError(f"Campos ASS inválidos na linha {n}")
-            style = styles.get(row["style"], {})
-            for key, args in re.findall(r"\\(pos|move)\(([^)]*)\)", "".join(tags)):
-                parts = args.split(",")
-                if (len(parts) not in ((2,) if key == "pos" else (4,6))
-                        or any(not re.fullmatch(r"-?\d+(?:\.\d+)?", x.strip()) for x in parts)):
-                    raise ValueError(f"Coordenadas inválidas na linha {n}")
-            if any(re.search(r"\\p[1-9]", t) for t in tags):
-                raise ValueError(f"Confira separadamente o desenho ASS na linha {n}")
-            alignment = re.findall(r"\\an([1-9])", "".join(tags))
-            pos = alignment[-1] if alignment else style.get("alignment", "2")
-            text = re.sub(r"\\[Nn]", "\n", OVERRIDE.sub("", raw)).replace(r"\h", " ")
-            yield Cue(start, end, text, (row, tags), pos, style, canvas,
-                      bool(re.search(r"\\(?:pos|move)\(", "".join(tags))))
+            start = end = 0
+            try:
+                parts = body.lstrip().split(",", max(0, len(fields) - 1))
+                row = dict(zip(fields, parts))
+                if (len(parts) != len(fields) or fields[-1:] != ["text"]
+                        or not {"start", "end", "style"} <= row.keys()):
+                    raise ValueError(f"Evento ASS inválido na linha {n}")
+                raw = row.pop("text")
+                start = millis(row.pop("start"), ".ass")
+                end = millis(row.pop("end"), ".ass")
+                tags = OVERRIDE.findall(raw)
+                if ((styles and row["style"] not in styles)
+                        or not re.fullmatch(r"-?\d+", row.get("layer","0").strip())
+                        or re.search(r"[{}]", OVERRIDE.sub("", raw))
+                        or any(t.count("(") != t.count(")") for t in tags if "\\" in t)
+                        or re.search(r"\\an(?![1-9](?!\d))", "".join(tags))):
+                    raise ValueError(f"Campos ASS inválidos na linha {n}")
+                style = styles.get(row["style"], {})
+                for key, args in re.findall(r"\\(pos|move)\(([^)]*)\)", "".join(tags)):
+                    parts = args.split(",")
+                    if (len(parts) not in ((2,) if key == "pos" else (4,6))
+                            or any(not re.fullmatch(r"-?\d+(?:\.\d+)?", x.strip()) for x in parts)):
+                        raise ValueError(f"Coordenadas inválidas na linha {n}")
+                text, art = split_art(raw)
+                if art and not drawings:
+                    raise ValueError(f"vector:{n}")
+                alignment = re.findall(r"\\an([1-9])", "".join(tags))
+                pos = alignment[-1] if alignment else style.get("alignment", "2")
+                yield Cue(start, end, text, (row, tags), pos, style, canvas,
+                          bool(re.search(r"\\(?:pos|move)\(", "".join(tags))), art)
+            except (ValueError, IndexError) as exc:
+                if errors is None:
+                    raise
+                errors.append(n)
+                yield Cue(start, end, "", ({"style": ""}, []), "2", invalid=True)
 
 
 def read(path):
@@ -104,7 +114,7 @@ def read(path):
     data = path.read_text(encoding="utf-8-sig")
     kind = path.suffix.lower()
     if kind == ".ass":
-        cues = list(ass_events(data))
+        cues = list(ass_events(data, drawings=True))
     elif kind in (".srt", ".vtt"):
         blocks = re.split(r"\n[ \t]*\n(?:[ \t]*\n)*", data.strip())
         if kind == ".vtt":
@@ -207,6 +217,7 @@ def intersects(a, b):
 
 def simultaneous(cues, lengths, policy, add, render):
     active, group = [], []
+    pairs = 0
 
     def finish():
         if len(group) < 2:
@@ -218,18 +229,27 @@ def simultaneous(cues, lengths, policy, add, render):
             add(group[0], "combined_cps", dict(cues=group, cps=round(speed, 2)))
 
     for i,c in sorted(enumerate(cues, 1), key=lambda p: p[1].start):
-        if c.end <= c.start:
+        if graphic_only(c) or c.end <= c.start:
             continue
         active = [(j,d) for j,d in active if d.end > c.start]
         if not active:
             finish()
             group = []
         group.append(i)
+        if len(active) > 64:
+            add(i, "dense", len(active), True)
+            active = active[-64:] + [(i,c)]
+            continue
         for j,d in active:
             placed = c.placed or d.placed
             if placed or render:
                 end = min(d.end,c.end)
                 if render:
+                    pairs += 1
+                    if pairs > 250:
+                        if pairs == 251:
+                            add(i, "render_budget", pairs)
+                        continue
                     hit = render(j, i, c.start, end)
                 else:
                     times = [c.start+(end-c.start)*k/20 for k in range(21)]
@@ -346,6 +366,13 @@ def audit(cues, profile, source=None, glossary=None, render=None, **limits):
         add(0, "count", len(source), True)
     for i, cue in enumerate(cues, 1):
         duration = cue.end - cue.start
+        if graphic_only(cue):
+            lengths.append(0)
+            if duration <= 0:
+                add(i, "interval", duration, True)
+            if source is not None and i <= len(source) and cue != source[i-1]:
+                add(i, "graphics", i, True)
+            continue
         lines = unicodedata.normalize("NFC", cue.text).split("\n")
         sizes = [sum(unicodedata.category(c) != "Cf" for c in line) for line in lines]
         lengths.append(sum(sizes))
@@ -369,7 +396,7 @@ def audit(cues, profile, source=None, glossary=None, render=None, **limits):
             ref = source[i-1]
             if (cue.start, cue.end) != (ref.start, ref.end):
                 add(i, "timing", [ref.start, ref.end], True)
-            if cue.controls != ref.controls or cue.position != ref.position:
+            if cue.controls != ref.controls or cue.position != ref.position or cue.art != ref.art:
                 add(i, "controls", i, True)
 
             if cue.style != ref.style or cue.canvas != ref.canvas:
@@ -377,6 +404,8 @@ def audit(cues, profile, source=None, glossary=None, render=None, **limits):
             bidi = r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
             if re.findall(bidi, cue.text) != re.findall(bidi, ref.text):
                 add(i, "direction", i, True)
+    if any(c.art for c in cues) and not any(not graphic_only(c) for c in cues):
+        add(0, "no_text", len(cues))
     editorial(cues, source, {} if glossary is None else glossary, add)
     simultaneous(cues, lengths, policy, add, render)
     return dict(profile=profile, limits=policy, events=len(cues),
@@ -420,6 +449,350 @@ def write_new(path, value):
     with path.open("x", encoding="utf8", newline="\n") as f:
         json.dump(value, f, ensure_ascii=False, indent=2)
         f.write("\n")
+
+
+def split_art(raw):
+    """Keep vector geometry out of reading load, including mixed drawing/text events."""
+    mode, pos, words, art = 0, 0, [], []
+    for match in OVERRIDE.finditer(raw):
+        (art if mode else words).append(raw[pos:match.start()])
+        for value in re.findall(r"\\p(\d+)", match[0]):
+            mode = int(value)
+        pos = match.end()
+    (art if mode else words).append(raw[pos:])
+    path = " ".join(art).strip()
+    if art:
+        # Validate command arity without trying to reproduce the rasterizer.
+        if not re.match(r"^[mn]\s", path):
+            raise ValueError("vector:start")
+        painted = False
+        for command, body in re.findall(r"([mnlbspc])([^mnlbspc]*)", path):
+            numbers = body.split()
+            count = len(numbers)
+            if (any(not re.fullmatch(r"-?(?:\d+(?:\.\d*)?|\.\d+)", v) for v in numbers)
+                    or count % 2 or (command in "mn" and count != 2)
+                    or (command == "c" and count) or (command in "lp" and not count)
+                    or (command == "b" and (not count or count % 6))
+                    or (command == "s" and count < 6)):
+                raise ValueError("vector:" + command)
+            painted |= command in "lbs"
+        if not painted:
+            raise ValueError("vector:empty")
+    return re.sub(r"\\[Nn]", "\n", "".join(words)).replace(r"\h", " "), tuple(art)
+
+
+def group_art(cues, groups):
+    """Only declared copies with matching content and temporal support can share a count."""
+    ids, taken = set(), set()
+    for group in groups:
+        name, main, refs = group["id"], group["main"], group["events"]
+        if (not filled(name) or name in ids or not detail(group["reason"])
+                or not isinstance(refs, list) or len(refs) < 2 or type(main) is not int
+                or main not in refs or any(type(i) is not int or not 1 <= i <= len(cues) for i in refs)
+                or len(set(refs)) != len(refs) or taken.intersection(refs)):
+            raise ValueError("graphics")
+        key = cues[main-1]
+        if not key.text.strip() or key.invalid:
+            raise ValueError("main")
+        for i in refs:
+            if i == main:
+                continue
+            cue = cues[i-1]
+            if (cue.invalid or min(key.end, cue.end) <= max(key.start, cue.start)
+                    or (cue.text.strip() and (cue.text != key.text or cue.start < key.start
+                                             or cue.end > key.end))
+                    or (not cue.text.strip() and not cue.art)):
+                raise ValueError(f"graphics:{i}")
+            cue.replica = main
+        taken.update(refs)
+        ids.add(name)
+
+
+def graphic_only(cue):
+    return bool(cue.invalid or cue.replica or (cue.art and not cue.text.strip()))
+
+
+# ASS 1.19.2. Coordinates in plans are in script space, times in milliseconds.
+ROLES_ASS = {"dialogue", "thought", "remote", "interface", "document", "title",
+             "effect", "sign", "mask", "credit", "song", "background"}
+
+
+def scene_map(cues, plan):
+    roles, used, warnings = plan.get("styles", {}), {}, []
+    for cue in cues:
+        if cue.invalid:
+            continue
+        name = cue.controls[0]["style"]
+        used[name] = cue.style
+    for name, style in used.items():
+        rule = roles.get(name, {})
+        if rule.get("role") not in ROLES_ASS:
+            warnings.append("role:" + name)
+        if rule.get("role") in ("remote", "thought", "interface") and not detail(rule.get("signal")):
+            warnings.append("channel:" + name)
+        for key, expected in rule.get("expect", {}).items():
+            if style.get(key) != str(expected):
+                warnings.append(f"model:{name}:{key}")
+    return used, warnings
+
+
+def scene_read(path, plan):
+    if path.suffix.lower() != ".ass":
+        raise ValueError("ASS")
+    data = path.read_text("utf-8-sig")
+    errors = []
+    cues = list(ass_events(data, errors, drawings=True))
+    if not cues or not any(not c.invalid for c in cues):
+        raise ValueError("events")
+    group_art(cues, plan.get("graphics", []))
+    used, warnings = scene_map(cues, plan)
+    fonts, effects = set(), Counter()
+    text = vectors = copies = 0
+    for i, cue in enumerate(cues, 1):
+        if cue.invalid:
+            continue
+        if cue.end <= cue.start:
+            warnings.append(f"interval:{i}")
+        if cue.art:
+            vectors += 1
+        if cue.replica:
+            copies += 1
+        if not graphic_only(cue):
+            text += int(bool(cue.text.strip()))
+            if not cue.text.strip():
+                warnings.append(f"empty:{i}")
+            if cue.style.get("fontname"):
+                fonts.add(cue.style["fontname"])
+        tags = "".join(cue.controls[1])
+        fonts.update(re.findall(r"\\fn([^\\}]+)", tags))
+        effects.update(set(re.findall(r"\\(move|i?clip|fr[xyz]|fa[xy]|fad[e]?|blur|t\()", tags)))
+    header, rows = [], []
+    for line in data.splitlines():
+        (rows if line.startswith("Dialogue:") else header).append(line)
+    if len(rows) != len(cues):
+        raise ValueError("event index")
+    result = dict(ass_sha256=digest(path), events=len(cues), invalid_lines=errors,
+                  styles=used, requested_fonts=sorted(fonts), effects=effects,
+                  vectors=vectors, replicas=copies, messages=text, warnings=warnings, frames=[])
+    result["invalid_events"] = [i for i,c in enumerate(cues,1) if c.invalid]
+    return result, cues, header, rows
+
+
+def scene_pixels(frames, shot, canvas):
+    """Compare 480x270 RGB samples. Coordinates refer to the ASS PlayRes."""
+    w, h = canvas
+    if min(w, h) <= 0 or any(len(b) != 480*270*3 for b in frames):
+        raise ValueError("canvas")
+    def rect(box):
+        a, b, c, d = box
+        if not (0 <= a < c <= w and 0 <= b < d <= h):
+            raise ValueError("region")
+        return a*480/w, b*270/h, c*480/w, d*270/h
+
+    safe = rect(shot.get("safe", [0, 0, w, h]))
+    surface = rect(shot["surface"]) if "surface" in shot else None
+    protected = [rect(r) for r in shot.get("protect", [])]
+    def inside(r):
+        return r[0] <= x < r[2] and r[1] <= y < r[3]
+
+    base, full, solo, rest = frames
+    left, top, right, bottom = 480, 270, -1, -1
+    hits = Counter()
+    levels = []
+    for i in range(0, len(base), 3):
+        original = base[i:i+3]
+        pixel = solo[i:i+3]
+        if original == pixel or max(abs(a-b) for a,b in zip(original,pixel)) < 18:
+            continue
+        y, x = divmod(i//3, 480)
+        left, top, right, bottom = min(left,x), min(top,y), max(right,x), max(bottom,y)
+        hits["area"] += 1
+        if not inside(safe):
+            hits["crop"] += 1
+        if surface and not inside(surface):
+            hits["spill"] += 1
+        if any(inside(r) for r in protected):
+            hits["protected"] += 1
+        if max(abs(a-b) for a,b in zip(original,rest[i:i+3])) >= 18:
+            hits["overlap"] += 1
+        if max(abs(a-b) for a,b in zip(full[i:i+3],rest[i:i+3])) < 18:
+            hits["hidden"] += 1
+        levels.append(abs(sum((a-b)*weight for a,b,weight in
+                              zip(pixel,original,(0.213,0.715,0.072)))))
+    flags = [k for k in ("crop","spill","protected","overlap","hidden") if hits[k]]
+    bounds = None
+    if not levels:
+        flags.append("invisible")
+    else:
+        levels.sort()
+        bounds = [round(left*w/480), round(top*h/270), round((right+1)*w/480),
+                  round((bottom+1)*h/270)]
+        if levels[len(levels)//2] < 32:
+            flags.append("contrast")
+    return dict(bounds=bounds, pixels=hits, median_luma_delta=round(levels[len(levels)//2],1)
+                if levels else None, flags=flags)
+
+
+def scene_frame(exe, video, folder, fonts, shot, cues, header, rows, index):
+    import subprocess
+    import shutil
+    import tempfile
+    import time
+    ms, ids = shot["ms"], shot["events"]
+    if type(ms) is not int or ms < 0 or not isinstance(ids,list) or not ids:
+        raise ValueError("shot")
+    active = {i for i,c in enumerate(cues,1) if not c.invalid and c.start <= ms < c.end}
+    # Keep rejected lines out of the isolated target but allow libass to show them in context.
+    uncertain = set()
+    for i, c in enumerate(cues, 1):
+        if c.invalid:
+            if c.start <= ms < c.end:
+                uncertain.add(i)
+    if any(type(i) is not int or i not in active for i in ids):
+        raise ValueError(f"inactive:{ms}")
+    target = set(ids) | {i for i in active if cues[i-1].replica in ids}
+    active |= uncertain
+    canvas = cues[ids[0]-1].canvas
+    exe = shutil.which(str(exe)) or str(exe.resolve())
+    frame = folder/f"{index:04}-{ms}"
+    frame.mkdir()
+    logs, timings = [], {}
+    def run(args, cwd):
+        start = time.monotonic()
+        proc = subprocess.run([exe, "-nostdin", "-hide_banner", "-n", *args], cwd=cwd,
+                              capture_output=True, timeout=90)
+        logs.extend(proc.stderr.decode("utf8", "replace").splitlines())
+        if proc.returncode:
+            raise ValueError("\n".join(logs[-4:]))
+        return proc.stdout, round(1000*(time.monotonic()-start))
+
+    with tempfile.TemporaryDirectory(dir=frame) as work:
+        tmp = Path(work)
+        if fonts:
+            (tmp/"fonts").mkdir()
+            for j, f in enumerate(sorted(fonts.iterdir())):
+                if f.is_file() and not f.is_symlink() and f.suffix.lower() in (".ttf",".otf",".ttc"):
+                    shutil.copyfile(f, tmp/"fonts"/(str(j)+f.suffix))
+        source = frame/"source.png"
+        _, timings["seek"] = run(["-ss",str(ms/1000),"-i",str(video.resolve()),
+                                   "-map","0:v:0","-frames:v","1",str(source)], tmp)
+        samples = []
+        for name, members in [("base",set()),("full",active),("solo",target),("rest",active-target)]:
+            vf = "[0:v]settb=1/1000,setpts=PTS-STARTPTS+"+str(ms)
+            if members:
+                file = name+".ass"
+                (tmp/file).write_text("\n".join(header+[rows[n-1] for n in sorted(members)])+"\n","utf8")
+                vf += ",ass="+file+(":fontsdir=fonts" if fonts else "")
+            args = ["-i",str(source)]
+            if name != "base":
+                vf += ",split=2[view][small];[small]scale=480:270,format=rgb24[rgb]"
+                args += ["-filter_complex",vf,"-map","[view]","-frames:v","1",str(frame/(name+".png"))]
+            else:
+                args += ["-filter_complex",vf+",scale=480:270,format=rgb24[rgb]"]
+            raw, timings[name] = run(args+["-map","[rgb]","-frames:v","1","-f","rawvideo","-"],tmp)
+            samples.append(raw)
+        run(["-i",str(frame/"full.png"),"-vf","scale=480:-2,format=gray",
+             "-frames:v","1",str(frame/"phone.png")],tmp)
+    metrics = scene_pixels(samples, shot, canvas)
+    selected = sorted(set(line.split("fontselect: ",1)[1] for line in logs if "fontselect: " in line))
+    failures = sorted(set(line.split("] ",1)[-1] for line in logs if "glyph 0x" in line.lower()
+                          or "failed to find" in line.lower()))
+    if failures:
+        metrics["flags"].append("font")
+    for face in shot.get("faces", []):
+        if not any(face.casefold() in row.split("->")[-1].casefold() for row in selected):
+            metrics["flags"].append("face:" + face)
+    if uncertain:
+        metrics["flags"].append("invalid_context")
+    metrics.update(ms=ms, active=len(active), events=ids, selected_fonts=selected,
+                   font_warnings=failures, elapsed_ms=timings, folder=frame.name,
+                   files={p.name:digest(p) for p in sorted(frame.glob("*.png"))})
+    return metrics
+
+
+def scene_run(path, folder, plan, video=None, exe=None, fonts=None):
+    result, cues, header, rows = scene_read(path, plan)
+    shots = plan.get("shots", [])
+    if not isinstance(shots, list) or (shots and not (video and exe)):
+        raise ValueError("shots: --video --ffmpeg")
+    folder = folder.resolve()
+    folder.mkdir(parents=True, exist_ok=False)
+    result.update(plan=plan, video_sha256=digest(video) if video else None)
+    result["font_files"] = {p.name:digest(p) for p in fonts.iterdir() if p.is_file()
+                            and not p.is_symlink() and p.suffix.lower() in (".otf",".ttf",".ttc")} if fonts else {}
+    tracks = {}
+    for index, shot in enumerate(shots,1):
+        frame = scene_frame(exe,video,folder,fonts,shot,cues,header,rows,index)
+        result["frames"].append(frame)
+        if shot.get("priority") not in PRIORITY:
+            frame["flags"].append("priority")
+        if shot.get("mode") not in ("integrated","adjacent","margin"):
+            frame["flags"].append("placement")
+        if shot.get("mode") == "integrated" and not shot.get("surface"):
+            frame["flags"].append("surface")
+        if not detail(shot.get("choice")):
+            frame["flags"].append("layout")
+        if shot.get("track"):
+            tracks.setdefault(shot["track"],[]).append((shot["ms"],shot.get("surface")))
+        for flag in frame["flags"]:
+            result["warnings"].append(f"{index}:{flag}")
+    for track, points in tracks.items():
+        if len(set(ms for ms,_ in points)) < 3 or any(not surface for _,surface in points):
+            result["warnings"].append("track:"+track)
+    if not shots:
+        result["warnings"].append("no_frames")
+    write_new(folder/"scene.json",result)
+    return result
+
+
+def scene_cli(argv):
+    import subprocess
+    p = argparse.ArgumentParser()
+    p.add_argument("ass",type=Path)
+    p.add_argument("folder",type=Path)
+    for opt in ("plan","video","ffmpeg","fonts"):
+        p.add_argument("--"+opt,type=Path)
+    args = p.parse_args(argv)
+    try:
+        plan = json.loads(args.plan.read_text("utf-8-sig")) if args.plan else {}
+        result = scene_run(args.ass,args.folder,plan,args.video,args.ffmpeg,args.fonts)
+        print(json.dumps(dict(events=result["events"], invalid=len(result["invalid_lines"]),
+                              warnings=len(result["warnings"]), frames=len(result["frames"]),
+                              sha256=digest(args.folder/"scene.json"))))
+        return 1 if result["invalid_lines"] else 0
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+
+
+def scene_evidence(root, data, issues):
+    ref = data.get("scene")
+    try:
+        name = ref["folder"]
+        if not re.fullmatch(r"[\w-]+",name):
+            raise ValueError("folder")
+        folder = root/name
+        path = folder/"scene.json"
+        if (path.resolve() != root.resolve()/name/"scene.json" or digest(path) != ref["sha256"]):
+            raise ValueError("hash")
+        result = json.loads(path.read_bytes())
+        if (result["invalid_lines"] or not result["frames"]
+                or result["ass_sha256"] != data["output_sha256"]
+                or result["video_sha256"] != data["source_sha256"]
+                or result["plan"].get("graphics",[]) != data.get("graphics",[])
+                or not detail(ref.get("review"))):
+            raise ValueError("evidence")
+        for frame in result["frames"]:
+            if not re.fullmatch(r"\d+-\d+",frame["folder"]):
+                raise ValueError("frame")
+            for file in ("source.png","full.png","solo.png","rest.png","phone.png"):
+                image = folder/frame["folder"]/file
+                if image.resolve() != folder.resolve()/frame["folder"]/file or digest(image) != frame["files"][file]:
+                    raise ValueError("image")
+        for warning in result["warnings"]:
+            if not detail(ref.get("decisions",{}).get(warning)):
+                issues.append("scene:"+warning)
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        issues.append("scene_evidence")
 
 
 def prepare(source, root, exe, still=False):
@@ -608,20 +981,25 @@ def coverage(rows, total):
 def reading_peaks(cues, limit):
     changes, active = [], {}
     for i, cue in enumerate(cues, 1):
-        if cue.end > cue.start:
+        if not graphic_only(cue) and cue.end > cue.start:
             changes.extend([(cue.start, 1, i), (cue.end, 0, i)])
-    previous, peaks = 0, []
+    from itertools import islice
+    previous, peaks, rate = 0, [], 0
     for t, opening, i in sorted(changes):
-        rate = sum(active.values())
+        if len(active) <= 65:
+            rate = sum(active.values())
         if t > previous and len(active) > 1 and rate > limit:
-            peaks.append(dict(start=previous, end=t, events=sorted(active), cps=round(rate, 2)))
+            peaks.append(dict(start=previous, end=t, events=sorted(islice(active,65)), cps=round(rate, 2)))
+            if len(active) > 65:
+                peaks[-1]["active_count"] = len(active)
         if opening:
             cue = cues[i-1]
             visible = unicodedata.normalize("NFC", cue.text)
             size = sum(c not in "\r\n" and unicodedata.category(c) != "Cf" for c in visible)
             active[i] = size * 1000 / (cue.end - cue.start)
+            rate += active[i]
         else:
-            active.pop(i)
+            rate -= active.pop(i)
         previous = t
     return peaks
 
@@ -693,10 +1071,21 @@ def visual_report(data, source, output, profile, exe=None, root=None):
     cues = [] if still else read(output)
     qa = None
     if not still:
-        qa = audit(cues, profile, render=renderer(output, exe) if exe and output.suffix.lower() == '.ass' else None)
+        is_ass = output.suffix.lower() == ".ass"
+        if is_ass:
+            group_art(cues, data.get("graphics", []))
+        large = is_ass and sum(not graphic_only(c) for c in cues) > 2000
+        if is_ass and (large or data.get("scene") is not None or data.get("graphics")
+                       or any(c.art for c in cues) or any(c.placed for c in cues)):
+            scene_evidence(root, data, issues)
+        qa = audit(cues, profile, render=renderer(output, exe) if exe and is_ass and not large else None)
+        if is_ass and qa["counts"].get("render_budget") and not data.get("scene"):
+            issues.append("scene_evidence")
         if not cues or qa["errors"] or any(c.end > total for c in cues):
             issues.append("technical")
         qa["peaks"] = reading_peaks(cues, qa["limits"]["cps"])
+        if qa["counts"].get("dense"):
+            issues.append("peak_capacity")
     counts = Counter()
     for item in data["items"]:
         key = item["id"]
@@ -745,6 +1134,8 @@ def visual_report(data, source, output, profile, exe=None, root=None):
             issues.append(key + ":events")
             continue
         selected = [cues[i-1] for i in refs]
+        if any(graphic_only(c) for c in selected):
+            issues.append(key + ":graphic_reference")
         linked.update(refs)
         timings[key] = stats = overlap(a, b, selected)
         if min(stats["source_pct"], stats["display_pct"]) < 70 and not detail(item.get("timing_reason")):
@@ -771,7 +1162,7 @@ def visual_report(data, source, output, profile, exe=None, root=None):
         if not isinstance(styles, list) or not styles or not all(map(filled, styles)):
             raise ValueError("sign_styles")
         for i, cue in enumerate(cues, 1):
-            if cue.controls[0]["style"] in styles and i not in linked:
+            if not graphic_only(cue) and cue.controls[0]["style"] in styles and i not in linked:
                 issues.append(f"unlinked:{i}")
     if still:
         qa = dict(evidence=data.get("technical_check"), layout=data.get("layout_check"))
@@ -829,6 +1220,8 @@ def visual_main(argv):
 def main(argv=None):
     import sys
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "scene":
+        return scene_cli(argv[1:])
     if argv and argv[0] in ("scan", "visual", "prepare", "freeze"):
         return visual_main(argv)
     parser = argparse.ArgumentParser(description=__doc__, epilog="Vídeos e imagens — scan --help / visual --help")

@@ -52,6 +52,63 @@ Teste a reprodução e registre em `listening_test` o que ouviu na faixa selecio
 
 Revise `timings` nas duas direções. Abaixo de 70% em qualquer uma, explique em `timing_reason`. Sem interseção, corrija. Só compartilhe eventos se o grupo tiver referências idênticas e o mesmo `group_reason` fundamentado. Para documentos (`document: true`) e legendas de placa com 80 caracteres ou mais, compare versões distintas em `live_text` e `pause_text` e justifique em `choice_reason`. Priorize enredo e emoção, depois humor, informação e decoração. Compare duração, intensidade e excesso de caracteres de cada pico. Registre em `decisions` uma justificativa por chave de `technical.required_decisions`, inclusive picos. Descreva verificações e revisão final, vincule `reviewed_sha256` à entrega revisada. Cada execução válida de `visual`, inclusive com bloqueios, preserva cópia, inventário e resultado em `versions/`. Confira o resultado antes de promover uma versão.
 
+### Composição de legendas ASS · 1.19.2
+
+Aplique a ASS com vídeo. Preserve o método linguístico, o formato contratado e o escopo de canções. Não exija este procedimento para texto literário, roteiros, legendas sem mídia ou leitura de páginas. Em imagens, só use as verificações espaciais pertinentes dentro do fluxo visual já escolhido. Esta etapa técnica vem depois da busca independente e não substitui a reprodução integral.
+
+#### Direção visual da obra
+
+1. **Função.** Descreva a hierarquia e o canal de cada estilo em um mapa privado reutilizável. Diferencie fala, pensamento, rádio, sistema, conversa digital, documento, placa, título, onomatopeia, créditos e efeitos. Preserve o desenho da obra. Não imponha um estilo de outra série.
+2. **Fontes.** Confira família, variante, peso, itálico, acentos, símbolos e trocas em linha. Compare as fontes pedidas e as selecionadas pelo libass, inclusive no aparelho de destino sem fontes de edição. Se precisar substituir, registre a alternativa e refaça quebras e provas. Antes de distribuir, confira a licença de cada fonte.
+3. **Recorrência.** Mantenha um modelo por elemento, inclusive chats e telas de jogo. Compare margens, peso, alinhamento, paleta e ordem de leitura entre episódios. Registre exceções da cena. Use `expect` para congelar campos ASS, com nomes em minúsculas e valores exatos.
+4. **Área útil.** Delimite a imagem ativa, barras e recorte de segurança. Preserve barras quando facilitam a leitura. Confira também o corte que remove as barras. Compare altura aparente dos glifos, margens e quebras na resolução real e no celular. Tamanho nominal de fonte não mede altura visível.
+5. **Canais.** Para rádio, interface ou pensamento, indique em `signal` um sinal que sobreviva em cinza, como posição, itálico ou rótulo. Não dependa só de cor. Evite identificar vozes que a obra ainda oculta.
+6. **Máscaras.** Escolha entre integrar ao objeto, aproximar ou usar a margem. Só cubra escrita substituída com máscara ASS reversível e quando a arte puder ser preservada. Limite o recorte à superfície. Confira textura, ornamentos, números úteis, transparência, primeiro plano e rastros. Se houver dano, prefira texto adjacente.
+7. **Perspectiva.** Meça cantos, origem e linha de base. Ajuste rotação, cisalhamento e escala às bordas, conferindo a extremidade mais comprimida. Em documento inclinado, preserve espaços e proporção das letras. Não force o preenchimento da caixa.
+8. **Movimento.** Prefira posição fixa em suporte parado. Em movimento, teste entrada, meio e saída, além de mudanças de velocidade, oclusões e cortes. Use `track` comum e `surface` por amostra. Cada trajetória precisa de pelo menos três tempos distintos. Para elementos muito breves ou descontinuidades, confira todos os quadros disponíveis e registre a exceção. Verifique deriva e permanência no plano seguinte.
+9. **Contraste.** Teste a área sob as letras nos extremos de luz e nos flashes. Ajuste contorno, cor, sombra ou fundo local. Evite duplicar uma caixa escura sobre uma barra já preta. Compare a prova em cinza.
+10. **Efeitos.** Só anime se isso comunicar ação, tom ou humor. Compare com a versão estática. Mantenha a mensagem central legível, inclusive durante fades e duplicações. Retire enfeites que disputem a atenção com a fala.
+11. **Vetores.** O leitor distingue texto de desenho ASS mesmo quando os modos se alternam. Confira as formas na imagem. O modo de diagnóstico conserva índices e lista linhas rejeitadas sem aprovar sintaxe ambígua. Corrija uma cópia autorizada ou registre a limitação da referência. O leitor estrito continua recusando erros.
+12. **Mensagem única.** Agrupe manualmente cópias gráficas de um mesmo texto, sombras e máscaras pelo índice original de evento, a partir de 1. Só o principal entra no cálculo de leitura e no vínculo de tradução. Uma réplica textual deve ser idêntica e caber no tempo do principal. Mantenha falas iguais de pessoas distintas separadas. Não agrupe mensagens sucessivas para baixar a velocidade.
+13. **Montagem.** Confira fonte, elemento isolado, demais camadas e montagem final. Marque rostos, ação e texto indispensável em `protect`. Camadas diferentes ainda podem colidir. Escolha o conjunto de foco sem incluir nele a fala concorrente. Em sobreposição intencional, justifique o resultado visto.
+14. **Leitura.** Defina a prioridade narrativa. Em grupos densos de textos curtos, registre o conjunto como documento e compare leitura normal e pausada, assim como nas placas extensas. Teste se a pessoa identifica primeiro a informação decisiva, sem antecipar revelações. Para cardápios, separe prato e comentário. Para bilhetes, preserve remetente, ordem e resposta.
+15. **Reprodução.** Confira a entrega em resolução nativa e reduzida, com busca até o meio de efeitos. Verifique atraso e queda de quadros no reprodutor de destino. Se necessário, teste uma versão simples. Não confunda custo de extração com desempenho de reprodução. Guarde a prova anterior ao simplificar.
+
+#### Como gerar e conferir a prova
+
+Após `prepare`, use uma pasta nova dentro da sessão. A primeira linha faz triagem sem renderizar. A segunda exige plano e vídeo. Use só fontes locais confiáveis. Omita `--fonts` se não houver pasta. Mantenha o mesmo plano, vídeo, cópia, fontes e versão do FFmpeg ao comparar verificadores.
+
+~~~text
+traducao audiovisual scene entrega.ass sessao/triagem
+traducao audiovisual scene entrega.ass sessao/prova --plan plano.json --video episodio.mkv --ffmpeg ffmpeg --fonts fontes
+~~~
+
+Exemplo de plano em PlayRes 1920 × 1080. Troque estilos, eventos e tempos pelos reais. Retire `graphics` sem cópias. Reutilize `styles` e renove as amostras por episódio.
+
+~~~json
+{
+  "styles": {
+    "Default": {"role":"dialogue","expect":{"fontsize":"57","outline":"3"}},
+    "Panel": {"role":"interface","signal":"Caixa superior com ícone de rádio"},
+    "Mask": {"role":"mask"}
+  },
+  "graphics": [{"id":"panel-1","main":12,"events":[12,13],"reason":"A máscara cobre a escrita do painel."}],
+  "shots": [{
+    "ms":5200,"events":[12],"faces":["Arial"],"priority":"plot","mode":"integrated",
+    "safe":[40,24,1880,1056],"surface":[1100,120,1760,420],
+    "protect":[[480,300,880,760]],"choice":"O painel fica fora do rosto e da fala."
+  }]
+}
+~~~
+
+Funções válidas em `role`: `dialogue`, `thought`, `remote`, `interface`, `document`, `title`, `sign`, `effect`, `mask`, `credit`, `song`, `background`. Prioridade em `priority` conforme o inventário e `mode` entre `integrated`, `adjacent` e `margin`. Em `faces`, use trechos dos nomes das faces esperadas no diagnóstico do renderizador. As caixas usam [esquerda, topo, direita, base] na resolução ASS. `safe` é a área permitida e `surface` o suporte delimitado. A caixa é um limite aproximado, não mede perspectiva. O plano precisa de amostras relevantes de cada composição de risco.
+
+`scene.json` registra os dados do plano, arquivos, tempo e resultados. Código 0 indica leitura sem linhas rejeitadas e pode conter alertas. 1 registra linhas inválidas e 2 indica erro de execução. Linhas inválidas com tempos legíveis podem aparecer no contexto renderizado. Uma amostra isolada não reproduz todo o empilhamento temporal. Confira a reprodução. Os PNGs `source`, `full`, `solo`, `rest` e `phone` mostram original, composição, foco, restante e prova reduzida em cinza.
+
+Os alertas estimam diferenças RGB em 480 × 270 a partir de 18 níveis em um canal. `contrast` indica mediana da diferença absoluta de luma abaixo de 32 em 255. Há falsos positivos em máscaras e falsos negativos em traços finos. `hidden` e `overlap` pedem inspeção, inclusive de empilhamento automático. A triagem limita pares muito densos, renderização isolada a 250 pares e, acima de 2.000 eventos legíveis, usa geometria aproximada no comando visual. Revise casos excedentes em lotes. Acima de 65 textos simultâneos, a lista do pico é parcial e a aprovação fica bloqueada.
+
+Para ASS posicionado, com vetores, grupos ou alta carga, vincule o resultado ao inventário da sessão antes de executar `visual`. Repita o mesmo `graphics` no inventário. Acrescente `"scene":{"folder":"prova","sha256":"…","review":"…","decisions":{}}` com o hash de `scene.json` impresso por `scene`, parecer e decisão específica para cada chave de `warnings`. Use pasta simples sem caminho. Corrija e refaça se houve alteração. As decisões de leitura continuam em `decisions` na raiz. Uma prova sem quadros, alterada, de outra versão ou com linhas inválidas não libera a entrega.
+
 ### Ferramentas e inventário
 
 Para inspecionar lotes menores, acrescente `--start-ms 20000 --end-ms 40000` a `scan` e use uma pasta nova por lote. Os tempos do índice seguem a linha do tempo do vídeo. Confira as fronteiras antes de unir os registros. O campo `technical.peaks` soma as velocidades dos eventos ativos em cada intervalo de sobreposição. Confira a leitura real de cada pico. Só use `no_audio_reason` para vídeo comprovadamente sem faixa de áudio. Nunca para uma escuta que ficou pendente.
@@ -134,7 +191,7 @@ O JSON numera eventos a partir de 1 e informa o início em ms. O evento 0 indica
 
 - Erros incluem texto vazio (`empty`), tempo não positivo (`interval`) e diferenças em relação à fonte por índice (`count`, `timing`, `controls`). Uma alteração de divisão pode provocar divergências em cascata.
 - Alertas incluem `width`, `lines`, `cps`, `duration_ms`, `order` e `overlap`. O último aponta um evento simultâneo na mesma posição estimada. Confira camadas e coordenadas na reprodução.
-- A contagem usa pontos de código NFC, inclui espaços e ignora quebras, controles de formato e marcações reconhecidas. Não mede largura em pixels. O verificador compara campos dos eventos ASS e marcações reconhecidas, sem validar integralmente cabeçalhos, desenhos, estilos ou gramática das tags. Desenhos ASS exigem revisão separada. O resultado técnico não garante fidelidade, cobertura de falas sem evento ou sincronia com o áudio.
+- A contagem usa pontos de código NFC, inclui espaços e ignora quebras, controles de formato e marcações reconhecidas. Não mede largura em pixels. O verificador compara campos dos eventos ASS e marcações reconhecidas, sem validar integralmente cabeçalhos, desenhos, estilos ou gramática das tags. Confira os desenhos ASS na prova de composição. O resultado técnico não garante fidelidade, cobertura de falas sem evento ou sincronia com o áudio.
 
 ## Cópias temporizadas e roteiros
 
