@@ -1,6 +1,6 @@
 # Configurar uma obra de tradução
 
-Na versão 1.5.0 publicada, use `--resume --apply` para concluir uma configuração salva e remover o rascunho. A limpeza ao aplicar diretamente as mesmas respostas está disponível na versão de desenvolvimento.
+Desde a versão 1.6.0, o configurador remove o rascunho ao aplicar diretamente as mesmas respostas. Para retomar e concluir uma configuração salva, use `--resume --apply`.
 
 Para [jogos e visual novels](jogos.md), confirme a rota autorizada e o limite por linha.
 

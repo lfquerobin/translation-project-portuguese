@@ -463,7 +463,7 @@ def split_art(raw):
     path = " ".join(art).strip()
     if art:
         # Validate command arity without trying to reproduce the rasterizer.
-        if not re.match(r"^[mn]\s", path):
+        if not re.match(r"^[mn](?=\s|-?\d)", path):
             raise ValueError("vector:start")
         painted = False
         for command, body in re.findall(r"([mnlbspc])([^mnlbspc]*)", path):
@@ -512,7 +512,118 @@ def graphic_only(cue):
     return bool(cue.invalid or cue.replica or (cue.art and not cue.text.strip()))
 
 
-# ASS 1.19.2. Coordinates in plans are in script space, times in milliseconds.
+LAYOUT_LEVELS = ("basic", "intermediate", "advanced", "immersive", "hybrid", "custom")
+LAYOUT_FEATURES = {
+    "typography": 1, "masks": 2, "perspective": 2, "tracking": 2,
+    "transparency": 3, "clipping": 2, "interfaces": 3, "lighting": 3,
+    "secondary": 3, "karaoke": 9,
+}
+
+
+def layout_profile(profile, reference="", render="full"):
+    if render not in ("full", "light"):
+        raise ValueError("layout render")
+    if profile not in LAYOUT_LEVELS or not isinstance(reference, str):
+        raise ValueError("layout profile/reference")
+    level = {"custom": 1, "hybrid": 3}.get(profile, LAYOUT_LEVELS.index(profile))
+    return dict(version=1, profile=profile, reference=reference.strip(), render=render,
+                fidelity=("readable", "balanced", "high", "maximum")[level],
+                features={k: v <= level for k, v in LAYOUT_FEATURES.items()},
+                validation=dict(compare=True, motion=level >= 2, preview=level >= 2))
+
+
+def check_layout(config):
+    if not isinstance(config, dict):
+        raise ValueError("layout")
+    model = layout_profile(config.get("profile"), config.get("reference"), config.get("render", "full"))
+    if "render" not in config:
+        model.pop("render")  # Reopen v1 evidence without rewriting its snapshot.
+    if (set(config) != set(model) or type(config["version"]) is not int or config["version"] != 1
+            or config["fidelity"] not in ("readable", "balanced", "high", "maximum")):
+        raise ValueError("layout schema")
+    for key in ("features", "validation"):
+        opts = config[key]
+        if (not isinstance(opts, dict) or set(opts) != set(model[key])
+                or any(type(flag) is not bool for flag in opts.values())):
+            raise ValueError("layout " + key)
+    return config
+
+
+def scene_layout(config, shot):
+    check_layout(config)
+    if config["profile"] != "hybrid":
+        return config
+    if shot.get("complexity") not in ("simple", "complex"):
+        raise ValueError("hybrid complexity")
+    if shot["complexity"] == "complex":
+        return dict(config, profile="immersive")
+    simple = layout_profile("intermediate", config["reference"])
+    for key in simple["features"]:
+        simple["features"][key] = config["features"][key] and (
+            simple["features"][key] or key in ("secondary", "karaoke"))
+    if "render" in config:
+        simple["render"] = config["render"]
+    else:
+        simple.pop("render")
+    simple["validation"] = config["validation"]
+    return simple
+
+
+def layout_cli(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("profile", choices=LAYOUT_LEVELS)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--reference", default="")
+    parser.add_argument("--render", choices=("full", "light"), default="full")
+    args = parser.parse_args(argv)
+    try:
+        write_new(args.output, layout_profile(args.profile, args.reference, args.render))
+    except OSError as exc:
+        parser.error(str(exc))
+    return 0
+
+
+def layout_review(result, ref, issues):
+    config = result["plan"].get("layout")
+    if config is None:
+        if any(s.get("interface") and s.get("mode") == "integrated"
+               for s in result["plan"].get("shots", [])):
+            issues.append("interface:layout")
+        if "layout" in ref:
+            issues.append("layout:missing")
+        return
+    check_layout(config)
+    if check_layout(ref.get("layout")) != config:
+        issues.append("layout:changed")
+    if any(s.get("mode") == "integrated" and
+           s.get("interface", scene_layout(config, s)["features"]["interfaces"])
+           for s in result["plan"]["shots"]):
+        interface_review(result, ref.get("interface"), issues)
+    checks = config["validation"]
+    if checks["preview"] and ref.get("preview") != "approved":
+        issues.append("layout:preview")
+    for key in ("compare", "motion"):
+        if checks[key] and not detail(ref.get(key)):
+            issues.append("layout:" + key)
+    if config["reference"].strip() and not detail(ref.get("reference")):
+        issues.append("layout:reference")
+    for i, shot in enumerate(result["plan"]["shots"], 1):
+        options = scene_layout(config, shot)
+        if shot.get("track") and options["features"]["tracking"] and not detail(ref.get("tracks", {}).get(shot["track"])):
+            issues.append(f"layout:{i}:tracking")
+        if result["frames"][i-1].get("layout") != options:
+            issues.append(f"layout:{i}:profile")
+        if shot.get("mode") == "integrated":
+            reviews = ref.get("surfaces", {}).get(str(i), {})
+            for feature in ("masks", "transparency", "clipping", "perspective",
+                            "interfaces", "lighting", "typography"):
+                if options["features"][feature] and not detail(reviews.get(feature)):
+                    issues.append(f"layout:{i}:{feature}")
+
+
+
+
+# ASS 1.21.0. Coordinates in plans are in script space, times in milliseconds.
 ROLES_ASS = {"dialogue", "thought", "remote", "interface", "document", "title",
              "effect", "sign", "mask", "credit", "song", "background"}
 
@@ -711,6 +822,10 @@ def scene_frame(exe, video, folder, fonts, shot, cues, header, rows, index):
 
 
 def scene_run(path, folder, plan, video=None, exe=None, fonts=None):
+    if "layout" in plan:
+        check_layout(plan["layout"])
+        for shot in plan.get("shots", []):
+            scene_layout(plan["layout"], shot)
     result, cues, header, rows = scene_read(path, plan)
     shots = plan.get("shots", [])
     if not isinstance(shots, list) or (shots and not (video and exe)):
@@ -723,6 +838,8 @@ def scene_run(path, folder, plan, video=None, exe=None, fonts=None):
     tracks = {}
     for index, shot in enumerate(shots,1):
         frame = scene_frame(exe,video,folder,fonts,shot,cues,header,rows,index)
+        if "layout" in plan:
+            frame["layout"] = scene_layout(plan["layout"], shot)
         result["frames"].append(frame)
         if shot.get("priority") not in PRIORITY:
             frame["flags"].append("priority")
@@ -750,11 +867,16 @@ def scene_cli(argv):
     p = argparse.ArgumentParser()
     p.add_argument("ass",type=Path)
     p.add_argument("folder",type=Path)
-    for opt in ("plan","video","ffmpeg","fonts"):
+    for opt in ("plan","video","ffmpeg","fonts","layout"):
         p.add_argument("--"+opt,type=Path)
     args = p.parse_args(argv)
     try:
         plan = json.loads(args.plan.read_text("utf-8-sig")) if args.plan else {}
+        if args.layout:
+            config = check_layout(json.loads(args.layout.read_text("utf-8-sig")))
+            if "layout" in plan and plan["layout"] != config:
+                raise ValueError("layout conflict")
+            plan["layout"] = config
         result = scene_run(args.ass,args.folder,plan,args.video,args.ffmpeg,args.fonts)
         print(json.dumps(dict(events=result["events"], invalid=len(result["invalid_lines"]),
                               warnings=len(result["warnings"]), frames=len(result["frames"]),
@@ -788,10 +910,11 @@ def scene_evidence(root, data, issues):
                 image = folder/frame["folder"]/file
                 if image.resolve() != folder.resolve()/frame["folder"]/file or digest(image) != frame["files"][file]:
                     raise ValueError("image")
+        layout_review(result, ref, issues)
         for warning in result["warnings"]:
             if not detail(ref.get("decisions",{}).get(warning)):
                 issues.append("scene:"+warning)
-    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+    except (OSError, ValueError, KeyError, IndexError, AttributeError, TypeError):
         issues.append("scene_evidence")
 
 
@@ -1180,6 +1303,7 @@ def visual_main(argv):
     p.add_argument("output", type=Path)
     p.add_argument("--focus", action="store_true")
     p.add_argument("--inventory", type=Path)
+    p.add_argument("--layout", type=Path)
     p.add_argument("--profile", choices=[*PROFILES, "image"])
     p.add_argument("--ffmpeg", type=Path)
     p.add_argument("--ocr", type=Path)
@@ -1188,6 +1312,9 @@ def visual_main(argv):
     p.add_argument("--end-ms", type=int)
     args = p.parse_args(argv)
     try:
+        if args.layout and (args.action != "visual" or args.profile == "image"
+                            or args.output.suffix.lower() != ".ass"):
+            raise ValueError("layout: visual ASS")
         if args.action == "prepare":
             if not args.profile:
                 p.error("--profile")
@@ -1205,6 +1332,10 @@ def visual_main(argv):
             if not args.inventory or not args.profile:
                 p.error("--inventory --profile")
             data = json.loads(args.inventory.read_text(encoding="utf-8-sig"))
+            if args.layout:
+                current = check_layout(json.loads(args.layout.read_text("utf-8-sig")))
+                if check_layout(data["scene"]["layout"]) != current:
+                    raise ValueError("layout:changed")
             root = args.inventory.resolve().parent
             result = visual_report(data, args.source, args.output, args.profile, args.ffmpeg, root)
             if (root/"session.json").is_file():
@@ -1217,9 +1348,418 @@ def visual_main(argv):
     return int(bool(result.get("blockers")))
 
 
+# C10: integrated ASS interfaces only.
+RENDER_HEIGHTS = (540, 720, 1080, 1440, 2160)
+RENDER_ENGINES = ("libass", "xy", "mod", "docker")
+
+
+def interface_clock(plan):
+    from fractions import Fraction
+    pts = plan["pts_ms"]
+    num, den = plan["fps"]
+    first = plan["first_frame"]
+    if (not isinstance(pts, list) or not pts or any(type(n) is not int or n < 0 for n in [first, num, den, *pts])
+            or not num or not den):
+        raise ValueError("interface:clock")
+    changes = {}
+    previous = -1
+    for i, t in enumerate(pts):
+        exact = Fraction((first + i) * den * 1000, num)
+        if abs(exact - t) > 1:
+            raise ValueError("interface:CFR")
+        edge = int(min(t, exact) // 10) * 10
+        if edge <= previous:
+            raise ValueError("interface:precision")
+        previous = max(t, exact)
+        changes[ass_stamp(t)] = ass_stamp(edge)
+    return changes
+
+
+def ass_stamp(t):
+    return f"{t//3600000}:{t//60000%60:02}:{t//1000%60:02}.{t//10%100:02}"
+
+
+def interface_rights(items):
+    if not isinstance(items, list) or not items:
+        raise ValueError("interface:licenses")
+    kinds = set()
+    for item in items:
+        if (not isinstance(item, dict) or not all(filled(item.get(k)) for k in
+                ("name", "kind", "source", "license")) or not detail(item.get("terms"))
+                or item.get("commercial") is not True or item.get("delivery") not in
+                ("external", "licensed") or (item["delivery"] == "licensed" and not detail(item.get("notice")))):
+            raise ValueError("interface:license")
+        kinds.add(item["kind"])
+    if not {"font", "code"} <= kinds or ("model" in kinds and "weights" not in kinds):
+        raise ValueError("interface:scope")
+
+
+def interface_review(result, proof, issues):
+    try:
+        cfg = result["plan"]["layout"]
+        mode = cfg.get("render", "full")
+        if (proof["render"] != mode or proof["ass_sha256"] != result["ass_sha256"]
+                or not re.fullmatch("[a-f0-9]{64}", proof["ass_sha256"])):
+            raise ValueError("interface:binding")
+        interface_rights(proof["licenses"])
+        n = proof["frames"]
+        if type(n) is not int or n < 1 or not detail(proof["sync"]) or not detail(proof["cuts"]):
+            raise ValueError("interface:proof")
+        for engine in RENDER_ENGINES:
+            for h in RENDER_HEIGHTS:
+                row = proof["matrix"][engine][str(h)]
+                if (type(row["frames"]) is not int or row["frames"] != n
+                        or row["clock"] is not True or row["fit"] is not True
+                        or not detail(row["evidence"]) or row["playback"] not in ("pass", "limited")
+                        or (row["playback"] == "limited" and not detail(row.get("fallback")))):
+                    issues.append(f"interface:{engine}:{h}")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        issues.append("interface:evidence")
+
+
+def light_shapes(mask, clean):
+    """Quantize masked pixels, separating disconnected regions before rasterization."""
+    import cv2 as cv
+    import numpy as np
+    if mask is None or clean is None or mask.shape != clean.shape[:2] or not mask.any():
+        raise ValueError("interface:mask")
+    mask = mask > 0
+    y, x = np.where(mask)
+    values = clean[y, x].astype("f")
+    _, rev, counts = np.unique((values.astype("i") // 3) @ np.array([10000, 100, 1]),
+                               return_inverse=True, return_counts=True)
+    rev = rev.ravel()
+    colors = np.stack([np.bincount(rev, weights=t) / counts for t in values.T], 1)
+    cells, groups = [np.arange(len(colors))], []
+    lut = np.zeros(len(colors), "i")
+    while cells:
+        ids = cells.pop()
+        a, freq = colors[ids], counts[ids]
+        mean = np.average(a, axis=0, weights=freq)
+        disp = (a - mean) * [.83, 1.1, .9]
+        axis = np.argmax(np.average(disp**2, axis=0, weights=freq))
+        flag = a[:, axis] > mean[axis]
+        if (freq.sum() > 85 and flag.any() and not flag.all() and
+                (np.average((disp**2).sum(1), weights=freq) > (48 if len(colors) < 400 else 84)
+                 or np.abs(disp).max() > 34)):
+            cells.extend([ids[flag], ids[~flag]])
+            continue
+        lut[ids] = len(groups)
+        groups.append((freq.sum(), "".join("%02X" % int(v) for v in np.rint(mean))))
+    labels = lut[rev]
+    cuts = np.split(np.argsort(labels), np.cumsum(np.bincount(labels))[:-1])
+    for j in sorted(range(len(groups)), key=lambda i: -groups[i][0]):
+        take = cuts[j]
+        if len(take) < 3:
+            continue
+        xx, yy = x[take], y[take]
+        left, top = max(0, xx.min()-2), max(0, yy.min()-2)
+        zone = np.s_[top:yy.max()+3, left:xx.max()+3]
+        part = np.zeros(mask[zone].shape, np.uint8)
+        part[yy-top, xx-left] = 1
+        part = cv.dilate(part, np.ones((3, 3), "uint8")) & mask[zone]
+        part = cv.resize(part, None, fx=2, fy=2, interpolation=cv.INTER_NEAREST)
+        contours = cv.findContours(part, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE,
+                                   offset=(int(2*left), int(2*top)))[0]
+        polygons = []
+        for contour in contours:
+            if cv.contourArea(contour) < 8:
+                continue
+            points = cv.approxPolyDP(contour, 1.75, True).reshape(-1, 2).tolist()
+            if len(points) >= 3:
+                px, py = zip(*points)
+                polygons.append((min(px), min(py), max(px), max(py), points))
+        if polygons:
+            yield groups[j][1], polygons
+
+
+def light_tiles(polygons):
+    def area(group):
+        return ((max(p[2] for p in group)-min(p[0] for p in group)+1)//2+14) * (
+                (max(p[3] for p in group)-min(p[1] for p in group)+1)//2+14)
+
+    def split(group):
+        best, cut = 3600, None
+        total = area(group)
+        if total > best:
+            for axis in (1, 0):
+                ordered = sorted(group, key=lambda p:p[axis])
+                edge = ordered[0][axis+2]
+                for j in range(1, len(ordered)):
+                    if ordered[j][axis]-edge >= 20:
+                        gain = total-area(ordered[:j])-area(ordered[j:])
+                        if gain > best:
+                            best, cut = gain, (ordered[:j], ordered[j:])
+                    edge = max(edge, ordered[j][axis+2])
+        if cut:
+            return split(cut[0])+split(cut[1])
+        return [group]
+
+    tiles = split(polygons)
+    for tile in tiles:
+        dx = dy = 0
+        paths = []
+        if len(tiles) > 1:
+            # Keep the original raster grid using a zero-area segment.
+            x, y = (min(p[k] for p in polygons) for k in (0, 1))
+            dx = x//2*2 + (min(p[0] for p in tile)-x)//32*32
+            dy = y//2*2 + (min(p[1] for p in tile)-y)//32*32
+            u, v = x%2, y%2
+            paths.append(f"m{u} {v}l{u+1} {v+1} {u} {v}")
+        for *_, points in tile:
+            xy = [f"{x-dx} {y-dy}" for x,y in points]
+            paths.append("m"+xy[0]+"l"+" ".join(xy[1:]))
+        yield dx//2, dy//2, "".join(paths)
+
+
+def interface_copy(source, plan, layout, root):
+    """Work only inside a declared interval and on designated ASS styles."""
+    check_layout(layout)
+    interface_rights(plan["licenses"])
+    changes = interface_clock(plan)
+    pts = plan["pts_ms"]
+    start, end = ass_stamp(pts[0]), ass_stamp(plan["end_ms"])
+    if plan["end_ms"]//10*10 <= pts[-1]:
+        raise ValueError("interface:end")
+    if not isinstance(plan["layers"], list) or not all(filled(x) for x in plan["layers"]):
+        raise ValueError("interface:layers")
+    styles = set(plan["layers"])
+    mask_style = plan["mask_style"]
+    if not styles or mask_style in styles or "Default" in styles or mask_style == "Default":
+        raise ValueError("interface:styles")
+    light = layout.get("render", "full") == "light"
+    headers, masks, labels, lines = set(), {}, 0, []
+    for line in source.splitlines():
+        if line.startswith("Style:"):
+            headers.add(line.split(":", 1)[1].split(",")[0].strip())
+        if line.startswith("Dialogue:"):
+            row = line.split(",", 9)
+            if len(row) != 10:
+                raise ValueError("interface:event")
+            style = row[3]
+            if (style in styles or style == mask_style) and start <= row[1] < end:
+                if not row[1] < row[2] <= end or row[1] not in changes or (row[2] != end and row[2] not in changes):
+                    raise ValueError("interface:boundary")
+                old = row[1]
+                row[1], row[2] = changes[old], changes.get(row[2], row[2])
+                if style == mask_style:
+                    if not re.search(r"\\p[1-9]", row[-1]) or split_art(row[-1])[0].strip():
+                        raise ValueError("interface:drawing")
+                    if old in masks and masks[old][:3] != row[:3]:
+                        raise ValueError("interface:mask interval")
+                    masks[old] = row
+                    if light:
+                        continue
+                else:
+                    pos = re.search(r"\\pos\((\d+),(\d+)\)", row[-1])
+                    if pos and int(pos[1]) >= plan["left"] and r"\an4" in row[-1]:
+                        tags, sep, text = row[-1].partition("}")
+                        if not sep or "{" in text or r"\fn" not in tags or r"\fscx" not in tags:
+                            raise ValueError("interface:label")
+                        tags = re.sub(r"\\fn[^\\}]+", lambda _:r"\fnLiberation Sans", tags)
+                        scale = plan.get("scales", {}).get(text)
+                        if scale is not None:
+                            if type(scale) is not int or not 1 <= scale <= 200:
+                                raise ValueError("interface:scale")
+                            tags = re.sub(r"\\fscx[\d.]+", lambda _:rf"\fscx{scale}", tags)
+                        row[-1] = tags + sep + text
+                        labels += 1
+                line = ",".join(row)
+        lines.append(line)
+    if not masks or not labels or mask_style not in headers:
+        raise ValueError("interface:empty")
+    if light:
+        import cv2
+        x, y = plan["origin"]
+        if type(x) is not int or type(y) is not int:
+            raise ValueError("interface:origin")
+        for i, t in enumerate(pts, 1):
+            stamp = ass_stamp(t)
+            if stamp not in masks:
+                continue
+            row = masks[stamp]
+            if row[2] != (changes[ass_stamp(pts[i])] if i < len(pts) else end):
+                raise ValueError("interface:one mask group per frame")
+            files = [root / plan[k] / f"{i:03}.png" for k in ("masks", "clean")]
+            before = len(lines)
+            for color, polygons in light_shapes(cv2.imread(str(files[0]), 0), cv2.imread(str(files[1]))):
+                for dx, dy, path in light_tiles(polygons):
+                    tag = (rf"{{\an7\pos({x+dx+.25},{y+dy+.25})"
+                           rf"\bord0\shad0\p2\c&H{color}&}}")
+                    lines.append(",".join(row[:-1]+[tag+path]))
+            if len(lines) == before:
+                raise ValueError("interface:no contours")
+    return "\n".join(lines)+"\n"
+
+
+def interface_cli(argv):
+    p = argparse.ArgumentParser(description="ASS interface / C10")
+    p.add_argument("source", type=Path)
+    p.add_argument("output", type=Path)
+    p.add_argument("--plan", type=Path, required=True)
+    p.add_argument("--layout", type=Path, required=True)
+    a = p.parse_args(argv)
+    try:
+        plan = json.loads(a.plan.read_text("utf-8-sig"))
+        layout = json.loads(a.layout.read_text("utf-8-sig"))
+        if a.source.suffix.lower() != ".ass" or a.output.suffix.lower() != ".ass":
+            raise ValueError("ASS")
+        data = interface_copy(a.source.read_text("utf-8-sig"), plan, layout, a.plan.parent)
+        with a.output.open("x", encoding="utf-8-sig", newline="\n") as stream:
+            stream.write(data)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError, ImportError) as exc:
+        p.error(str(exc))
+    return 0
+
+
+def interface_fit(lines, plan, draw):
+    """Check the right edge of each horizontal label, retaining intentional viewport clips."""
+    samples, rows = {}, []
+    lower = min(interface_clock(plan).values())
+    for line in lines:
+        if not line.startswith("Dialogue:") or r"\fnLiberation Sans" not in line:
+            continue
+        fields = line.split(",", 9)
+        if fields[3] not in plan["layers"] or not (
+                lower <= fields[1] < ass_stamp(plan["end_ms"])):
+            continue
+        tags, text = fields[-1].split("}", 1)
+        if r"\an4" not in tags or "{" in text or r"\N" in text:
+            raise ValueError("interface:label")
+        x = int(re.search(r"\\pos\((\d+),", tags)[1])
+        clip = re.search(r"\\clip\(m ([\d l]+)\)", tags)
+        if not clip:
+            raise ValueError("interface:polygon")
+        edge = min(v for v in map(int, re.findall(r"\d+", clip[1])[::2]) if v >= plan["right_min"])
+        size, scale = [int(re.search(pattern, tags)[1]) for pattern in (r"\\fs(\d+)", r"\\fscx(\d+)")]
+        if (r"\b1" not in tags or size > 48 or re.search(r"\\(?:fr|fax|fay|fsp|t\()", tags)):
+            raise ValueError("interface:unsupported transform")
+        key = (text, size, scale)
+        rows.append((x, edge, samples.setdefault(key, len(samples))))
+    if not rows:
+        raise ValueError("interface:no labels")
+    header = [l for l in lines if not l.startswith(("Dialogue:", "Comment:"))]
+    if not all(f"PlayRes{k}: {n}" in header for k,n in (("X",1920),("Y",1080))):
+        raise ValueError("interface:1920x1080 script")
+    margins = {}
+    for h in RENDER_HEIGHTS:
+        widths = []
+        for start in range(0, len(samples), 10):
+            batch = list(samples)[start:start+10]
+            chart = header.copy()
+            for i, (text, size, scale) in enumerate(batch):
+                chart.append(rf"Dialogue: 0,0:00:00.00,0:00:01.00,{plan['layers'][0]},,0,0,0,,"
+                             rf"{{\an4\pos(100,{54+i*108})\fnLiberation Sans\fs{size}\b1\bord1.1"
+                             rf"\shad0\blur0.55\fscx{scale}\1c&HFFFFFF&\3c&HFFFFFF&}}{text}")
+            pixels = draw(h, "\n".join(chart)+"\n")
+            width = h*16//9
+            if len(pixels) != width*h:
+                raise ValueError("interface:raster")
+            for i in range(len(batch)):
+                right = max((j % width for j in range(i*h//10*width, (i+1)*h//10*width)
+                             if pixels[j] > 6), default=-1)
+                if right < 0 or right >= width-1:
+                    raise ValueError("interface:measure")
+                widths.append((right+1)*1080/h-100)
+        gap = min(edge-x-widths[index] for x,edge,index in rows)
+        if gap < 0:
+            raise ValueError(f"interface:overflow:{h}")
+        margins[str(h)] = round(gap, 2)
+    return margins
+
+
+def interface_test(argv):
+    import shutil
+    import subprocess
+    import tempfile
+    parser = argparse.ArgumentParser(description="ASS / libass")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("video", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--fonts", type=Path, required=True)
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    parser.add_argument("--image", help="Local Docker image with FFmpeg")
+    args = parser.parse_args(argv)
+    try:
+        plan = json.loads(args.plan.read_text("utf-8-sig"))
+        interface_rights(plan["licenses"])
+        interface_clock(plan)
+        pts = plan["pts_ms"]
+        lines = args.source.read_text("utf-8-sig").splitlines()
+        report = dict(ass_sha256=digest(args.source), video_sha256=digest(args.video),
+                      frames=len(pts), image=args.image, fonts={}, results=[])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"fonts").mkdir()
+            for weight in ("Regular", "Bold"):
+                font = args.fonts/f"LiberationSans-{weight}.ttf"
+                report["fonts"][font.name] = digest(font)
+                shutil.copyfile(font, root/"fonts"/font.name)
+            shutil.copyfile(args.source, root/"test.ass")
+            if args.image:
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9./:_@-]*", args.image):
+                    raise ValueError("interface:image")
+                shutil.copyfile(args.video, root/"clip.mkv")
+            video = "clip.mkv" if args.image else str(args.video.resolve())
+            binary = str(Path(args.ffmpeg).resolve()) if Path(args.ffmpeg).is_file() else args.ffmpeg
+
+            def execute(opts, cpu="2", mem="1024m"):
+                command = [binary]
+                if args.image:
+                    command = ["docker", "run", "--rm", "--pull=never", "--network=none",
+                               "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                               "--tmpfs=/tmp:rw,noexec,nosuid,size=64m", "-e", "XDG_CACHE_HOME=/tmp",
+                               "--cpus", cpu, "--memory", mem, "--memory-swap", mem,
+                               "--mount", f"type=bind,source={root},target=/in,readonly",
+                               "-w", "/in", "--entrypoint", "ffmpeg", args.image]
+                p = subprocess.run(command+["-nostdin", "-hide_banner", "-nostats"]+opts, cwd=root,
+                                   capture_output=True, timeout=300)
+                log = p.stderr.decode("utf8", "replace")
+                if p.returncode or not re.search(r"fontselect: \(Liberation Sans.*LiberationSans-Bold", log):
+                    raise ValueError("interface:renderer/font")
+                return p.stdout, log
+
+            def draw(h, text):
+                (root/"ruler.ass").write_text(text, "utf-8-sig")
+                return execute(["-f", "lavfi", "-i", f"color=black:s={h*16//9}x{h}",
+                                "-vf", "ass=ruler.ass:fontsdir=fonts,format=gray", "-frames:v", "1",
+                                "-threads", "1", "-f", "rawvideo", "-"])[0]
+
+            report["right_gap"] = interface_fit(lines, plan, draw)
+            limits = [("2","1024m"), ("1","768m"), ("0.5","512m")] if args.image else [("2","1024m")]
+            for cpu, mem in limits:
+                for h in RENDER_HEIGHTS:
+                    vf = (f"trim=start={pts[0]/1000}:end={plan['end_ms']/1000},"
+                          f"scale={h*16//9}:{h},format=yuv420p,bench=start,"
+                          "ass=test.ass:fontsdir=fonts,bench=stop,settb=1/1000,showinfo")
+                    threads = "2" if cpu == "2" else "1"
+                    _, log = execute(["-threads", threads, "-filter_threads", threads, "-copyts",
+                                      "-i", video, "-an", "-frames:v", str(len(pts)), "-vf", vf,
+                                      "-fps_mode", "passthrough", "-f", "null", "-"], cpu, mem)
+                    times = [int(t) for t in re.findall(r"\bpts:\s*(-?\d+)",log)]
+                    bench = [1000*float(t) for t in re.findall(r"\bt:([\d.]+) avg:",log)]
+                    if times != pts or len(bench) != len(pts):
+                        raise ValueError(f"interface:PTS:{h}")
+                    report["results"].append(dict(height=h, cpu=cpu, memory=mem if args.image else None,
+                                                  mean_ms=sum(bench)/len(bench), peak_ms=max(bench)))
+        write_new(args.output, report)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+        parser.error(str(exc))
+    return 0
+
+
+
+# End C10.
 def main(argv=None):
     import sys
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "interface":
+        return interface_cli(argv[1:])
+    if argv and argv[0] == "interface-test":
+        return interface_test(argv[1:])
+    if argv and argv[0] == "layout":
+        return layout_cli(argv[1:])
     if argv and argv[0] == "scene":
         return scene_cli(argv[1:])
     if argv and argv[0] in ("scan", "visual", "prepare", "freeze"):

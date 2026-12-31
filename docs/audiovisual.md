@@ -52,7 +52,69 @@ Teste a reprodução e registre em `listening_test` o que ouviu na faixa selecio
 
 Revise `timings` nas duas direções. Abaixo de 70% em qualquer uma, explique em `timing_reason`. Sem interseção, corrija. Só compartilhe eventos se o grupo tiver referências idênticas e o mesmo `group_reason` fundamentado. Para documentos (`document: true`) e legendas de placa com 80 caracteres ou mais, compare versões distintas em `live_text` e `pause_text` e justifique em `choice_reason`. Priorize enredo e emoção, depois humor, informação e decoração. Compare duração, intensidade e excesso de caracteres de cada pico. Registre em `decisions` uma justificativa por chave de `technical.required_decisions`, inclusive picos. Descreva verificações e revisão final, vincule `reviewed_sha256` à entrega revisada. Cada execução válida de `visual`, inclusive com bloqueios, preserva cópia, inventário e resultado em `versions/`. Confira o resultado antes de promover uma versão.
 
-### Composição de legendas ASS · 1.19.2
+### Diagramação ASS · 1.21.0
+
+Na configuração de ASS com vídeo, ofereça a diagramação separadamente da tradução, da revisão e da entrega. Leia a escolha persistida em DIAGRAMACAO.json junto de CONFIG.md antes de perguntar. Registre a referência estética opcional, os recursos e a validação. Sem escolha, mantenha o fluxo anterior. Não altere a diagramação editorial nem o escopo de músicas, textos secundários ou tempos sem acordo.
+
+| Perfil | Uso inicial |
+| --- | --- |
+| Básico `basic` | Falas e placas em posições convencionais com contraste seguro. |
+| Intermediário `intermediate` | Posicionamento contextual, fontes e paleta da obra. |
+| Avançado `advanced` | Acrescente máscaras, perspectiva, recortes e movimento. |
+| Imersivo `immersive` | Integre interfaces, transparências, luz, reflexos e textos secundários. |
+| Híbrido `hybrid` | Marque cada tomada com `complexity` igual a `simple` ou `complex`. Use intermediário ou imersivo, respectivamente, mantendo escopo e validação. |
+| Personalizado `custom` | Parta do intermediário e escolha os recursos individualmente. |
+
+Crie uma vez e edite a cópia. O comando nunca substitui um arquivo existente.
+
+```sh
+traducao audiovisual layout immersive DIAGRAMACAO.json --reference "Referência local"
+traducao audiovisual scene entrega.ass sessao/prova --layout DIAGRAMACAO.json --plan plano.json --video episodio.mkv --ffmpeg ffmpeg
+```
+
+Use `fidelity` entre `readable`, `balanced`, `high` e `maximum`. Os indicadores de `features` e `validation` são booleanos. Karaokê começa desligado. Reavalie a classificação híbrida se a tomada simples pedir reconstrução. As opções orientam a composição manual e a auditoria. Não geram arte. Mantenha os materiais privados fora do pacote.
+
+1. Compare a referência com quadros representativos e prepare uma prévia antes de propagar o estilo. Registre a escolha e a aprovação efetiva. Preserve os originais. No personalizado, confirme os recursos desejados. Ofereça comparação, validação em movimento e aprovação por amostra independentemente.
+2. Mapeie todos os elementos simultâneos nos dois lados do quadro. Ajuste alinhamento, margens, hierarquia, quebras, tamanho e espaçamento. Integre o texto na superfície quando legível. Evite painéis flutuantes que cubram seleção ou imagem. Se necessário, use a margem com justificativa. Diferencie inclinação real de recorte pela janela. Preserve eixos, entradas parciais, ordem, apelidos, ícones e estado selecionado.
+3. Isole apenas os glifos substituídos. Compare reflexos, textura, cor, transparência, luz e bordas com a fonte. Verifique vazamento de texto, máscaras opacas e halos. Rastreie por quadro a rolagem, seleção, ocultação e mudança de plano. Revise a transição em reprodução normal e em tela reduzida. Contagem de quadros ou ausência de colisão não comprova integração estética.
+4. Passe o mesmo `--layout DIAGRAMACAO.json` a `visual` e inclua o objeto completo em `scene.layout` no inventário. A prova fixa a configuração e o perfil por tomada. Registre em `scene` os campos habilitados `compare`, `motion`, `preview` (somente `approved` após aprovação), `reference` se usada e `tracks` por nome de movimento. Para cada tomada integrada, registre em `surfaces` por índice de tomada a partir de "1" as verificações habilitadas de `typography`, `masks`, `perspective`, `clipping`, `transparency`, `interfaces` e `lighting`. Descreva evidências ou justifique a inaplicabilidade. Mudanças exigem nova prova. Não confunda aprovação da amostra com revisão final.
+
+#### C10 · Interfaces integradas em ASS com vídeo
+
+Use `render: "full"` por padrão, inclusive ao reabrir DIAGRAMACAO.json sem essa chave. A alternativa explícita `light` conserva os textos e tempos e simplifica as máscaras. O perfil de diagramação e a complexidade da tomada continuam independentes. Não mude a redação, a revisão literária, o áudio, os diálogos ou o projeto original. Fora de uma interface integrada, mantenha o fluxo existente. A configuração sozinha não reprocessa entregas.
+
+1. Parta de uma cópia ASS já diagramada, com estilos exclusivos para os desenhos e para as placas da interface. Isole o trecho e preserve o vídeo original. O perfil completo conserva a geometria aprovada e o desfoque. Para interfaces móveis, separe regiões distantes da mesma cor sem quebrar os contornos internos. Compare as máscaras isoladas e os quadros finais antes de aceitar uma otimização.
+2. Confira a licença de cada dependência, fonte, modelo, codificador de imagem e conjunto de pesos separadamente. Registre a versão, a origem e os termos no plano. Não presuma que a licença do código cobre os pesos. Sem permissão comercial confirmada, suspenda esse componente. Para distribuir arquivos, confira também os avisos, a atribuição e o direito de redistribuição. Use Liberation Sans Regular e Bold sem modificações com a [licença SIL OFL e os créditos](https://github.com/liberationfonts/liberation-fonts/blob/main/LICENSE). Disponibilize os TTF ao player ou anexe-os ao contêiner. O ASS externo não instala fontes. Não publique referências, mídias, fontes ou modelos privados.
+3. Use o plano de interface separado do plano de tomadas. Informe os PTS reais em milissegundos, a taxa racional e o índice absoluto do primeiro quadro, começando em zero. Inclua o limite final exclusivo. O programa calcula uma fronteira em centésimos que atenda aos dois relógios. Não aplique um deslocamento global. Para vídeo com taxa variável, transformação, fonte ou geometria incompatível, faça a prova manual e mantenha a aprovação pendente até validar o mapa real.
+4. Em `layers`, liste apenas estilos da interface que podem trocar de máscara no intervalo. Reserve `mask_style` para vetores opacos sem borda ou sombra, alinhamento 7 e escala 100%. O gerador trabalha com rótulos horizontais de uma linha, negrito, `\an4`, posição inteira, fonte e escala horizontal explícitas e recorte poligonal. `left` delimita a área dos rótulos. `right_min` identifica os vértices da borda direita. Ajuste `scales` por texto exato, sem reescrever o item. A régua usa um ASS 1920 × 1080 e mede o espaço até a borda direita com margem de contorno. Confira ainda o topo, a base, a seleção, os nomes simultâneos e os recortes intencionais.
+5. Para `light`, forneça OpenCV e NumPy locais e um par de PNGs por quadro com máscara. Numere desde `001.png` no início do intervalo. Use uma máscara branca sobre preto em `masks` e o fundo reconstruído sem letras em `clean`, nas mesmas dimensões. Caminhos relativos ao plano. `origin` marca o canto superior esquerdo no ASS. O programa reduz a paleta, simplifica contornos e divide desenhos afastados. Verifique emendas, reflexos e tremulação. Se houver perda visível, prefira o completo e registre o limite de desempenho.
+
+Exemplo de estrutura. Preencha as licenças reais antes de executar. A lista vazia bloqueia a geração.
+
+```json
+{
+  "pts_ms": [0, 42, 83], "fps": [24000, 1001], "first_frame": 0, "end_ms": 125,
+  "layers": ["HUD"], "mask_style": "V", "left": 100, "right_min": 600,
+  "origin": [80, 60], "clean": "clean", "masks": "masks",
+  "scales": {"Item": 88}, "licenses": []
+}
+```
+
+Crie a configuração uma vez. Para escolher o leve, acrescente `--render light` ao primeiro comando e use nomes de saída distintos. O teste exige FFmpeg com libass. Para a matriz Docker, repita o último comando com uma nova saída e `--image imagem-local:versao` em vez de `--ffmpeg ffmpeg`. Use uma imagem Linux local confiável com FFmpeg, libass e fontconfig. O teste roda sem rede com 0,5 CPU e 512 MiB, 1 CPU e 768 MiB e 2 CPUs e 1 GiB. Use um recorte sem áudio com os PTS originais.
+
+```sh
+traducao audiovisual layout immersive DIAGRAMACAO.json
+traducao audiovisual interface base.ass c10.ass --plan interface.json --layout DIAGRAMACAO.json
+traducao audiovisual interface-test c10.ass clip.mkv proof.json --plan interface.json --fonts fonts --ffmpeg ffmpeg
+```
+
+Em `licenses`, registre `name`, `kind` (inclua `font` e `code`, separe `model` e `weights` quando usados), `source`, `license`, `terms`, `commercial: true` confirmado e `delivery` igual a `external` ou `licensed` com `notice` neste último caso. Anexe o mesmo registro à prova. O verificador confere declarações, não concede direitos.
+
+A prova exige `render`, `ass_sha256`, `licenses`, `frames`, `sync`, `cuts` e `matrix`. Para cada chave `libass`, `xy`, `mod` e `docker` use as alturas "540", "720", "1080", "1440" e "2160". Cada linha exige `frames` igual ao total do intervalo, `clock: true`, `fit: true`, descrição verificável em `evidence` e `playback` igual a `pass` ou `limited` com `fallback`. O teste automático mede o libass local ou no Docker. Registre separadamente o xy-VSFilter e o VSFilterMod. Não preencha resultados sem executar o teste.
+
+Valide os cinco tamanhos em cada renderizador, confrontando todos os quadros e as transições com a fonte e a versão anterior. Marque `interface: true` na tomada integrada. Para aprovação, anexe a prova em `scene.interface`. Registre as limitações e a alternativa testada quando os picos excederem o intervalo de quadro ou a reprodução não acompanhar a taxa. As medições do filtro não representam o player inteiro. A simulação não certifica celulares e TVs. Mantenha as demais provas de cena, a conferência independente e a aprovação humana. Mudou o ASS, a fonte ou o vídeo, refaça a prova.
+
+### Composição de legendas ASS
 
 Aplique a ASS com vídeo. Preserve o método linguístico, o formato contratado e o escopo de canções. Não exija este procedimento para texto literário, roteiros, legendas sem mídia ou leitura de páginas. Em imagens, só use as verificações espaciais pertinentes dentro do fluxo visual já escolhido. Esta etapa técnica vem depois da busca independente e não substitui a reprodução integral.
 

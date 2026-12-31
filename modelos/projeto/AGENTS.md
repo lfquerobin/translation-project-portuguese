@@ -1,6 +1,6 @@
 # Orientações da obra
 
-Para ASS com vídeo, siga a seção de composição 1.19.2 da auditoria visual. Preserve a fonte, o mapa de estilos e as provas renderizadas.
+Para ASS com vídeo, use DIAGRAMACAO.json. Na integração de interfaces, prefira C10 completa (full), com light opcional. Verifique licenças, sincronização, cortes e compatibilidade. Preserve o original, o mapa de estilos e as provas renderizadas.
 
 Só para vídeo e imagens, antes de abrir registros, separe os espaços com `prepare`. Revisores independentes leem apenas a fonte, instruções neutras e progresso técnico próprio. Sele os pareceres com `freeze` antes de compartilhar. Se houver exposição, refaça o trecho com outro revisor em contexto limpo.
 
