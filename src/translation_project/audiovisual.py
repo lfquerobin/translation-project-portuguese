@@ -1113,7 +1113,7 @@ def layout_review(result, ref, issues):
 
 
 
-# ASS 1.22.0. Coordinates in plans are in script space, times in milliseconds.
+# ASS 1.23.0. Coordinates in plans are in script space, times in milliseconds.
 ROLES_ASS = {"dialogue", "thought", "remote", "interface", "document", "title",
              "effect", "sign", "mask", "credit", "song", "background"}
 
@@ -2276,11 +2276,233 @@ def interface_test(argv):
 
 
 # End C10.
+# C20: selective ASS background repair
+def c20_rectangles(codes):
+    """Join identical runs without bridging a hole or a protected pixel."""
+    import numpy as np
+    active = {}
+    paths = {}
+    for y in range(len(codes) + 1):
+        current = {}
+        if y < len(codes):
+            row = codes[y]
+            edges = np.r_[0, np.flatnonzero(row[1:] != row[:-1]) + 1, len(row)]
+            for x, end in zip(edges, edges[1:]):
+                if row[x]:
+                    key = (int(row[x]), x, end)
+                    current[key] = active.pop(key, y)
+        for (code, x, end), top in active.items():
+            paths.setdefault(code, []).append(f"m{x} {top}l{end} {top} {end} {y} {x} {y}")
+        active = current
+    return {code: "".join(parts) for code, parts in paths.items()}
+
+
+def c20_tangent_smooth(image, cv, np):
+    gray = cv.cvtColor(image, cv.COLOR_BGR2GRAY)
+    gy, gx = np.gradient(gray)
+    length = np.maximum(1, np.hypot(gx, gy))
+    y, x = np.indices(gray.shape, dtype="float32")
+    dx, dy = -gy / length, gx / length
+    along = sum(cv.remap(image, x + sign*dx, y + sign*dy, cv.INTER_LINEAR,
+                         borderMode=cv.BORDER_REPLICATE) for sign in (-1, 1))
+    return .6*image + .2*along
+
+
+def c20_repair(i, load, refs, moving, cv, np):
+    image, mask, guard = load(i)
+    ink = mask > 0
+    if (ink & guard).any():
+        return None, "protected"
+    if not ink.any():
+        return image, "clear"
+    if ink.all():
+        return None, "no-background"
+    clean = cv.inpaint(image, ink.astype("uint8"), 3, cv.INPAINT_NS).astype("float32")
+    if not moving:
+        return c20_tangent_smooth(clean, cv, np), "spatial"
+
+    # Inverse sampling from target to donor. Exclude ink, guards and border fills.
+    samples = []
+    for j, matrix in refs:
+        donor, covered, fixed = load(j)
+        if donor.shape != image.shape:
+            raise ValueError("C20:geometry")
+        size = image.shape[1], image.shape[0]
+        flags = cv.INTER_LINEAR | cv.WARP_INVERSE_MAP
+        visible = ((covered == 0) & ~fixed).astype("float32")
+        ok = cv.warpAffine(visible, matrix, size, flags=flags) >= .999
+        warped = cv.warpAffine(donor, matrix, size, flags=flags).astype("float32")
+        # Reject cuts, registration errors and incompatible light on the surrounding art.
+        probe = ok & ~ink & ~guard
+        if probe.sum() < 12 or np.median(abs(warped[probe] - image[probe]).mean(1)) > 18:
+            continue
+        samples.append((warped, ok & ink))
+    if len(samples) < 2:
+        return None, "registration"
+    total = np.zeros_like(clean)
+    count = np.zeros_like(mask, dtype="float32")
+    for pixels, valid in samples:
+        total[valid] += pixels[valid]
+        count += valid
+    mean = total / np.maximum(1, count[..., None])
+    spread = np.zeros_like(count)
+    for pixels, valid in samples:
+        spread[valid] += abs(pixels[valid] - mean[valid]).mean(1)
+    confidence = np.clip(1 - spread / np.maximum(1, count) / 26, 0, 1)
+    confidence *= np.minimum(count / 2, 1)
+    if (confidence[ink] >= .55).mean() < .5:
+        return None, "coverage"
+    # Blend reconstruction layers, never reveal the source lettering through the core.
+    alpha = confidence[..., None]
+    return c20_tangent_smooth(alpha*mean + (1-alpha)*clean, cv, np), "temporal"
+
+
+def c20_references(plan, n):
+    import numpy as np
+    table = plan.get("references", [[] for _ in range(n)])
+    if not isinstance(table, list) or len(table) != n:
+        raise ValueError("C20:references")
+    result = []
+    for i, group in enumerate(table):
+        seen, refs = {i}, []
+        if not isinstance(group, list) or len(group) > 6:
+            raise ValueError("C20:group")
+        for entry in group:
+            j = entry["index"]
+            if type(j) is not int or not 0 <= j < n or j in seen:
+                raise ValueError("C20:index")
+            seen.add(j)
+            m = np.asarray(entry["map"], dtype="float32")
+            if (m.shape != (2, 3) or not np.isfinite(m).all()
+                    or abs(np.linalg.det(m[:, :2])) < .01):
+                raise ValueError("C20:map")
+            refs.append((j, m))
+        result.append(refs)
+    return result
+
+
+def c20_generate(source, plan, folder, times, light):
+    import cv2 as cv
+    import numpy as np
+    cv.setNumThreads(1)
+    x, y = plan["origin"]
+    style = plan["mask_style"]
+    if (not all(type(v) is int and v >= 0 for v in (x, y)) or not isinstance(style, str)
+            or not style or style == "Default" or "," in style
+            or not re.search(r"(?m)^Style:\s*" + re.escape(style) + ",", source)):
+        raise ValueError("C20:style/origin")
+    width, height = [int(re.search(r"(?m)^PlayRes" + axis + r":\s*(\d+)", source)[1])
+                     for axis in "XY"]
+    moving = plan["moving"]
+    if type(moving) is not bool:
+        raise ValueError("C20:moving")
+    refs = c20_references(plan, len(times)-1) if moving else None
+
+    @lru_cache(maxsize=7)
+    def load(i):
+        files = [folder / k / f"{i+1:03}.png" for k in ("frames", "masks", "protect")]
+        arrays = [cv.imdecode(np.frombuffer(f.read_bytes(), np.uint8), mode)
+                  for f, mode in zip(files, (1, 0, 0))]
+        image, mask, guard = arrays
+        if (any(a is None for a in arrays) or mask.shape != guard.shape
+                or image.shape[:2] != mask.shape or min(mask.shape) < 2
+                or x+mask.shape[1] > width or y+mask.shape[0] > height):
+            raise ValueError("C20:geometry")
+        return image, mask, guard > 0
+
+    events, previous, modes = [], {}, set()
+    for i, (start, end) in enumerate(zip(times, times[1:])):
+        image, mask, _ = load(i)
+        if image.shape != load(0)[0].shape:
+            raise ValueError("C20:geometry")
+        rebuilt, mode = c20_repair(i, load, refs[i] if moving else [], moving, cv, np)
+        if rebuilt is None:
+            return None, mode
+        modes.add(mode)
+        step = 24 if light else 12
+        b, g, r = np.clip(np.rint(rebuilt / step)*step, 0, 255).astype("int64").transpose(2, 0, 1)
+        opacity = np.ceil(mask.astype("float32") / 64).astype("int64")
+        codes = np.where(mask, (opacity << 24) + (b << 16) + (g << 8) + r, 0)
+        current = {}
+        for code, path in c20_rectangles(codes).items():
+            key = code, path
+            if key in previous:
+                row = previous[key]
+                row[2] = end
+            else:
+                alpha = max(0, 255 - (code >> 24)*64)
+                tags = (rf"{{\an7\pos({x},{y})\fscx100\fscy100\frz0\bord0\shad0\blur0"
+                        rf"\1a&H{alpha:02X}&\1c&H{code & 0xffffff:06X}&\p1}}")
+                row = ["Dialogue: 0", start, end, style, "C20", "0", "0", "0", "", tags+path]
+                events.append(row)
+            current[key] = row
+        previous = current
+    if not events:
+        return None, "no-ink"
+    before, marker, tail = source.partition("[Events]")
+    section, sep, rest = tail.partition("\n[")
+    updated = before + marker + section.rstrip()+"\n"+"\n".join(",".join(r) for r in events)+"\n"
+    return updated + sep + rest, (
+        "temporal" if "temporal" in modes else "spatial")
+
+
+def c20_main(argv):
+    p = argparse.ArgumentParser(description="C20 ASS")
+    p.add_argument("source", type=Path)
+    p.add_argument("output", type=Path)
+    p.add_argument("--plan", required=True, type=Path)
+    p.add_argument("--layout", required=True, type=Path)
+    p.add_argument("--fallback", required=True, type=Path)
+    args = p.parse_args(argv)
+    try:
+        plan = json.loads(args.plan.read_text("utf-8-sig"))
+        layout = check_layout(json.loads(args.layout.read_text("utf-8-sig")))
+        interface_rights(plan["licenses"])
+        changes = interface_clock(plan)
+        pts, end = plan["pts_ms"], plan["end_ms"]
+        num, den = plan["fps"]
+        exact_end = (plan["first_frame"] + len(pts)) * den * 1000 / num
+        if (type(end) is not int or abs(end-exact_end) > 1 or type(plan["moving"]) is not bool
+                or int(min(end, exact_end))//10*10 <= pts[-1]):
+            raise ValueError("C20:end")
+        times = [changes[ass_stamp(t)] for t in pts] + [ass_stamp(int(min(end, exact_end)))]
+        if any(f.suffix.lower() != ".ass" for f in (args.source, args.output, args.fallback)):
+            raise ValueError("C20:ASS")
+        source, safe = [f.read_text("utf-8-sig") for f in (args.source, args.fallback)]
+        def wording(text):
+            return sorted((c.start, c.end, c.text) for c in ass_events(text, drawings=True)
+                          if c.text.strip())
+
+        for text in (source, safe):
+            if "[Events]" not in text or not re.search(r"(?m)^Dialogue: ", text):
+                raise ValueError("C20:events")
+        expected = wording(source)
+        if not expected or expected != wording(safe) or any(a >= b for a, b, _ in expected):
+            raise ValueError("C20:wording")
+        if not layout["features"]["masks"] or (plan["moving"] and not layout["features"]["tracking"]):
+            result, mode = None, "layout"
+        elif plan["moving"] and not plan.get("references"):
+            result, mode = None, "no-tracking"
+        else:
+            result, mode = c20_generate(source, plan, args.plan.parent, times, layout.get("render") == "light")
+        if result and wording(result) != expected:
+            raise ValueError("C20:output")
+        with args.output.open("x", encoding="utf-8-sig") as stream:
+            stream.write(result or safe)
+        print(("C20:" if result else "C20:fallback:") + mode)
+        return 0
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, ImportError, OverflowError) as exc:
+        p.error(str(exc))
+# End C20.
+
+
 def main(argv=None):
     import sys
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "media":
         return media_cli(argv[1:])
+    if argv and argv[0] == "interface-c20":
+        return c20_main(argv[1:])
     if argv and argv[0] == "interface":
         return interface_cli(argv[1:])
     if argv and argv[0] == "interface-test":

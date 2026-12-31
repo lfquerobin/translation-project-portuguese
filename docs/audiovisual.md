@@ -52,7 +52,7 @@ Teste a reprodução e registre em `listening_test` o que ouviu na faixa selecio
 
 Revise `timings` nas duas direções. Abaixo de 70% em qualquer uma, explique em `timing_reason`. Sem interseção, corrija. Só compartilhe eventos se o grupo tiver referências idênticas e o mesmo `group_reason` fundamentado. Para documentos (`document: true`) e legendas de placa com 80 caracteres ou mais, compare versões distintas em `live_text` e `pause_text` e justifique em `choice_reason`. Priorize enredo e emoção, depois humor, informação e decoração. Compare duração, intensidade e excesso de caracteres de cada pico. Registre em `decisions` uma justificativa por chave de `technical.required_decisions`, inclusive picos. Descreva verificações e revisão final, vincule `reviewed_sha256` à entrega revisada. Cada execução válida de `visual`, inclusive com bloqueios, preserva cópia, inventário e resultado em `versions/`. Confira o resultado antes de promover uma versão.
 
-### Diagramação ASS · 1.22.0
+### Diagramação ASS · 1.23.0
 
 Na configuração de ASS com vídeo, ofereça a diagramação separadamente da tradução, da revisão e da entrega. Leia a escolha persistida em DIAGRAMACAO.json junto de CONFIG.md antes de perguntar. Registre a referência estética opcional, os recursos e a validação. Sem escolha, mantenha o fluxo anterior. Não altere a diagramação editorial nem o escopo de músicas, textos secundários ou tempos sem acordo.
 
@@ -123,6 +123,29 @@ Para a regressão completa, substitua `local` por `matrix`. As matrizes anterior
 ### Composição de legendas ASS
 
 Aplique a ASS com vídeo. Preserve o método linguístico, o formato contratado e o escopo de canções. Não exija este procedimento para texto literário, roteiros, legendas sem mídia ou leitura de páginas. Em imagens, só use as verificações espaciais pertinentes dentro do fluxo visual já escolhido. Esta etapa técnica vem depois da busca independente e não substitui a reprodução integral.
+
+#### C20 · Integração de placas e interfaces em vídeo ASS
+
+Mantenha o perfil completo e a opção leve da C10. Avalie a C20 por tomada, sem alterar a tradução, os tempos de leitura ou a configuração de obras antigas. Em texto comum ou sem pixels a recompor, dispense esta etapa. Preserve o vídeo, o ASS de origem e uma alternativa já legível fora da arte. O comando abaixo gera uma **cópia de prova** com fundos vetoriais. Não inicie Docker nem uma matriz de testes nessa etapa.
+
+1. Isole os traços persistentes na resolução de roteiro. Deixe aberturas e detalhes visíveis fora da máscara. Separe o brilho das letras do fundo.
+2. Siga escala, orientação, contornos e luz da entrada até a saída. Ancore a continuação de uma linha nas pontas visíveis. Divida a tomada em cortes, mudanças de perspectiva ou inversões de perfil sem correspondência segura.
+3. Use opacidade máxima sobre a tinta e gradue só a periferia. Reduza a contribuição de amostras discordantes. Não deixe a escrita reaparecer.
+4. Suavize na direção do contorno, sem espalhar cor sobre números, cantos ou traços finos.
+5. Em fundo estável, use a vizinhança espacial. Quando um detalhe móvel ficar oculto e reaparecer, mantenha a reconstrução temporal com quadros alinhados da mesma tomada, anteriores e posteriores quando disponíveis. Compare o movimento em velocidade normal e confira pontos críticos quadro a quadro.
+6. Proteja números, colchetes, ornamentos e áreas sem intervenção. Confira também o ASS renderizado, pois brilho e letras podem ultrapassar a máscara.
+7. Simplifique cores e una segmentos iguais sem cobrir lacunas. Compare tamanho, eventos simultâneos e leitura com a base. Reverta otimizações que causem tremulação, degraus ou perda de detalhes.
+8. Se a integração não for convincente, use a alternativa fora da arte. Uma TV em movimento pode manter o original com a tradução na faixa livre. Confira contraste, duração, colisões, licenças e o hash da cópia final mesmo quando o programa escolher a alternativa.
+
+```text
+traducao audiovisual interface-c20 rotulos.ass prova.ass --plan c20.json --layout DIAGRAMACAO.json --fallback faixa.ass
+```
+
+Forneça dois ASS completos com a mesma tradução e os mesmos tempos. Em `rotulos.ass`, deixe apenas os rótulos traduzidos acima da camada zero na área tratada, sem a máscara antiga. Reserve um estilo neutro de desenho como na C10. Em `faixa.ass`, prepare a alternativa segura da tomada inteira. A saída deve ser nova. Use NumPy e OpenCV locais somente para gerar os vetores. O player recebe apenas o ASS e as fontes autorizadas.
+
+No plano da tomada mantenha `pts_ms`, `fps`, `first_frame`, `end_ms`, `origin`, `mask_style` e `licenses` da C10. Use um intervalo CFR com fim no quadro seguinte. Adicione `moving` booleano para o detalhe oculto. Ao lado do plano, forneça recortes PNG iguais em `frames`, `masks` e `protect`, de `001.png` em diante. Use branco para o núcleo, cinzas para a borda e preto fora da máscara. Em `protect`, marque em branco o que deve permanecer original. Inclua margem de contexto. Prepare a mídia com o controlador compartilhado.
+
+Em movimento, `references` tem uma lista por quadro, com até seis amostras distintas. Cada item como `{"index":2,"map":[[1,0,3],[0,1,0]]}` leva coordenadas locais do quadro atual ao quadro doador de índice 2 (terceiro), três pixels à direita. Meça o alinhamento na imagem, sem atravessar cortes. A ferramenta descarta tinta, proteções, bordas inválidas e amostras incompatíveis. Exige duas referências válidas e confiança suficiente em metade da área. Em conflito de proteção, falta de rastreio ou evidência fraca, `C20:fallback` seleciona a alternativa inteira. Dados inválidos exigem correção. Os limites são heurísticas de triagem. Revise a prova local na resolução de entrega antes de aceitar qualquer resultado.
 
 #### Direção visual da obra
 
