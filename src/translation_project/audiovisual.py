@@ -246,10 +246,6 @@ def simultaneous(cues, lengths, policy, add, render):
                 end = min(d.end,c.end)
                 if render:
                     pairs += 1
-                    if pairs > 250:
-                        if pairs == 251:
-                            add(i, "render_budget", pairs)
-                        continue
                     hit = render(j, i, c.start, end)
                 else:
                     times = [c.start+(end-c.start)*k/20 for k in range(21)]
@@ -310,57 +306,20 @@ def editorial(cues, source, glossary, add):
                 add(i-1, "anticipation", term)
 
 
-def renderer(path, executable):
-    import subprocess
-    import tempfile
-
-    if path.suffix.lower() != ".ass":
-        raise ValueError("Forneça um arquivo ASS")
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    events = [line for line in lines if line.startswith("Dialogue:")]
-    header = "\n".join(line for line in lines if not line.startswith("Dialogue:"))
-    import shutil
-    exe = shutil.which(str(executable)) or str(Path(executable).resolve())
-
-    def boxes(index, start, end):
-        with tempfile.TemporaryDirectory() as folder:
-            (Path(folder)/"cue.ass").write_text(header+"\n"+events[index-1]+"\n", encoding="utf8")
-            cmd = [exe, "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-                   f"color=black:s=1280x720:r=25:d={(end-start)/1000}",
-                   "-vf", f"settb=1/1000,setpts=PTS+{start},ass=cue.ass,"
-                   "bbox=min_val=32,metadata=print:file=-", "-f", "null", "-"]
-            result = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=60)
-            if result.returncode:
-                raise ValueError(result.stderr.decode("utf8","replace")[-500:])
-            frames = {}
-            for part in result.stdout.decode().split("frame:")[1:]:
-                coords = dict(re.findall(r"bbox\.([xy][12])=(\d+)", part))
-                if len(coords) == 4:
-                    frames[int(part.split()[0])] = tuple(int(coords[k]) for k in ("x1","y1","x2","y2"))
-            if not frames:
-                raise ValueError("Nenhum pixel visível no ASS")
-            return frames
-
-    def collision(i, j, start, end):
-        try:
-            a, b = boxes(i,start,end), boxes(j,start,end)
-        except subprocess.TimeoutExpired as exc:
-            raise ValueError("Tempo do FFmpeg esgotado") from exc
-        return any(intersects(a[t], b[t]) for t in a.keys() & b.keys())
-    return collision
-
-
-def audit(cues, profile, source=None, glossary=None, render=None, **limits):
+def audit(cues, profile, source=None, glossary=None, render=None, reading=None, **limits):
     width, speed, low, high = PROFILES[profile]
     policy = dict(width=width, cps=speed, min_ms=low, max_ms=high, lines=2)
     policy.update({k: v for k, v in limits.items() if v is not None})
     if min(policy.values()) <= 0 or policy["min_ms"] > policy["max_ms"]:
         raise ValueError("Limites inválidos")
+    logical, members, kinds = logical_reading(cues, reading or {})
     issues, lengths = [], []
 
     def add(i, code, value, error=False):
         issues.append(dict(cue=i, start_ms=cues[i-1].start if i else None,
-                           code=code, value=value, error=error))
+                           code=code, value=value, error=error, category=kinds.get(i, "technical")))
+        if i in members:
+            issues[-1]["members"] = members[i]
 
     if source is not None and len(source) != len(cues):
         add(0, "count", len(source), True)
@@ -375,12 +334,13 @@ def audit(cues, profile, source=None, glossary=None, render=None, **limits):
             continue
         lines = unicodedata.normalize("NFC", cue.text).split("\n")
         sizes = [sum(unicodedata.category(c) != "Cf" for c in line) for line in lines]
-        lengths.append(sum(sizes))
+        lengths.append(0 if logical[i-1].replica else sum(sizes))
         if not any(not c.isspace() and unicodedata.category(c) != "Cf" for c in cue.text):
             add(i, "empty", 0, True)
         if duration <= 0:
             add(i, "interval", duration, True)
-        else:
+        elif not logical[i-1].replica:
+            duration = logical[i-1].end - cue.start
             if not policy["min_ms"] <= duration <= policy["max_ms"]:
                 add(i, "duration_ms", duration)
             cps = sum(sizes) * 1000 / duration
@@ -408,9 +368,539 @@ def audit(cues, profile, source=None, glossary=None, render=None, **limits):
         add(0, "no_text", len(cues))
     editorial(cues, source, {} if glossary is None else glossary, add)
     simultaneous(cues, lengths, policy, add, render)
-    return dict(profile=profile, limits=policy, events=len(cues),
+    geometry = getattr(render, "report", None)
+    if isinstance(geometry, dict):
+        for i in geometry["hidden"]:
+            add(i, "hidden", "alpha")
+        geometry["proof"] = fingerprint([geometry["scope"], geometry["pairs"]])
+        record("pairs_done", checked=geometry["checked"], reused=geometry["reused"])
+    else:
+        geometry = None
+    return dict(profile=profile, limits=policy, events=len(cues), geometry=geometry,
+                groups=members, categories=Counter(i["category"] for i in issues),
                 errors=sum(item["error"] for item in issues),
                 counts=Counter(item["code"] for item in issues), issues=issues)
+
+
+# AV operations
+from contextlib import contextmanager
+from functools import lru_cache
+import hashlib
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+
+# Slots, codec/filter threads, CPU target (%), working set target (MiB).
+RESOURCES = {"eco": (1, 2, 20, 1024), "balanced": (2, 2, 35, 2048),
+             "performance": (4, 4, 65, 4096)}
+
+
+def resource_profile():
+    name = os.getenv("AV_PROFILE", "balanced")
+    if name not in RESOURCES:
+        raise ValueError("AV_PROFILE: eco / balanced / performance")
+    return name
+
+
+def pool_root():
+    # Per-user, shared even when reviewers use different working directories.
+    import getpass
+    identity = str(os.getuid()) if hasattr(os, "getuid") else getpass.getuser()
+    base = Path(os.getenv("AV_POOL") or tempfile.gettempdir()).resolve()
+    root = base / ("ass-workers-" + hashlib.sha256(identity.encode()).hexdigest()[:16])
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if root.is_symlink() or (hasattr(os, "getuid") and root.stat().st_uid != os.getuid()):
+        raise ValueError("unsafe worker directory")
+    return root
+
+
+@contextmanager
+def lease(path, wait=True):
+    # Only byte zero is locked. The OS releases it even after a worker crash.
+    with path.open("a+b") as stream:
+        if not stream.tell():
+            stream.write(b" ")
+            stream.flush()
+        deadline = time.monotonic() + 600
+        while True:
+            try:
+                stream.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if not wait:
+                    yield None
+                    return
+                if time.monotonic() >= deadline:
+                    raise ValueError("worker timeout")
+                time.sleep(.1)
+        try:
+            yield stream
+        finally:
+            stream.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(stream, fcntl.LOCK_UN)
+
+
+def system_sample():
+    try:
+        if os.name == "nt":
+            import ctypes as c
+            idle, kernel, user = (c.c_ulonglong() for _ in range(3))
+            mem = (c.c_ulonglong * 8)()
+            mem[0] = c.sizeof(mem)
+            api = c.windll.kernel32
+            if api.GetSystemTimes(c.byref(idle), c.byref(kernel), c.byref(user)) and api.GlobalMemoryStatusEx(mem):
+                return kernel.value + user.value, idle.value, mem[2] / mem[1]
+        elif Path("/proc/stat").is_file():
+            ticks = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
+            mem = dict(re.findall(r"^(MemTotal|MemAvailable):\s+(\d+)", Path("/proc/meminfo").read_text(), re.M))
+            return sum(ticks), sum(ticks[3:5]), int(mem["MemAvailable"]) / int(mem["MemTotal"])
+    except (OSError, KeyError, AttributeError, ZeroDivisionError):
+        pass
+    return None
+
+
+def child_sample(proc):
+    try:
+        if os.name == "nt":
+            import ctypes as c
+            api = c.windll.kernel32
+            handle = c.c_void_p(int(proc._handle))
+            times = [c.c_ulonglong() for _ in range(4)]
+            counters = (c.c_size_t * 11)()
+            size = 8 + 8 * c.sizeof(c.c_size_t)
+            counters[0] = size
+            if api.GetProcessTimes(handle, *(c.byref(x) for x in times)) and api.K32GetProcessMemoryInfo(
+                    handle, counters, size):
+                return sum(x.value for x in times[2:])/1e7, counters[8//c.sizeof(c.c_size_t)+1]/2**20
+        elif Path("/proc").is_dir():
+            fields = Path(f"/proc/{proc.pid}/stat").read_text().rsplit(")", 1)[1].split()
+            return (int(fields[11])+int(fields[12]))/os.sysconf("SC_CLK_TCK"), int(fields[21])*os.sysconf("SC_PAGE_SIZE")/2**20
+    except (OSError, AttributeError, IndexError, ValueError):
+        pass
+    return None
+
+
+def capacity(profile, active, before, after):
+    limits = [RESOURCES[k] for k in [profile] + [x["profile"] for x in active]]
+    slots, threads, cpu, ram = map(min, zip(*limits))
+    busy = sum(x["cpu"] for x in active) >= cpu or sum(x["ram"] for x in active) >= ram
+    if before and after and after[0] > before[0]:
+        busy |= (after[1]-before[1])/(after[0]-before[0]) < .15
+    if after and after[2] < .12:
+        busy = True
+    return (1, 1) if busy else (slots, threads)
+
+
+@contextmanager
+def worker(profile):
+    from contextlib import ExitStack
+    root = pool_root()
+    deadline = time.monotonic() + 600
+    while True:
+        before = system_sample()
+        if before:
+            time.sleep(.06)
+        with ExitStack() as held:
+            with lease(root/"gate"):
+                active, free = [], None
+                for n in range(4):
+                    slot = root/f"slot{n}"
+                    with lease(slot, False) as test:
+                        if test is not None:
+                            free = slot
+                            continue
+                    with slot.open("rb", buffering=0) as info:
+                        info.seek(1)
+                        active.append(json.loads(info.read()))
+                count, threads = capacity(profile, active, before, system_sample())
+                if free and len(active) < count:
+                    handle = held.enter_context(lease(free))
+                    def update(cpu, ram):
+                        handle.truncate(1)
+                        handle.write(json.dumps(dict(profile=profile, cpu=cpu, ram=ram)).encode())
+                        handle.flush()
+                    update(0, 0)
+                else:
+                    handle = None
+            if handle:
+                yield threads, update
+                return
+        if time.monotonic() >= deadline:
+            raise ValueError("FFmpeg queue timeout")
+        time.sleep(.25)
+
+
+def record(stage, **values):
+    if not os.getenv("AV_WORK"):
+        return
+    work = Path(os.environ["AV_WORK"]).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    row = dict(time=int(time.time()), stage=stage, profile=resource_profile(), **values)
+    with lease(work/"metrics.lock"), (work/"metrics.jsonl").open("a", encoding="utf8") as log:
+        log.write(json.dumps(row, ensure_ascii=True)+"\n")
+
+
+def bounded(command, threads):
+    args = list(map(str, command))
+    n = str(threads)
+    out = [args[0], "-filter_threads", n, "-filter_complex_threads", n]
+    i = 1
+    while i < len(args):
+        opt = args[i]
+        if opt in ("-filter_threads", "-filter_complex_threads") or opt.split(":")[0] == "-threads":
+            i += 2
+            continue
+        if opt == "-i":
+            out += ["-threads", n, "-i", args[i+1]]
+            i += 2
+            continue
+        if opt.lower().endswith(".png") and i+1 < len(args) and args[i+1] == "-map":
+            out.extend(["-threads", n])
+        out.append(opt)
+        i += 1
+    out[-1:-1] = ["-threads", n]
+    return out
+
+
+def execute_media(command, profile, update, stats, *, timeout=None, capture_output=False,
+                  check=False, **kwargs):
+    if capture_output:
+        kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if os.name == "nt":
+        kwargs["creationflags"] = (subprocess.IDLE_PRIORITY_CLASS if profile == "eco"
+                                   else subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+    start = time.monotonic()
+    with subprocess.Popen(command, **kwargs) as proc:
+        try:
+            if hasattr(os, "setpriority"):
+                try:
+                    os.setpriority(os.PRIO_PROCESS, proc.pid, 12 if profile == "eco" else 5)
+                except OSError:
+                    pass
+            prev = start, 0
+            while True:
+                try:
+                    stdout, stderr = proc.communicate(timeout=.4)
+                    break
+                except subprocess.TimeoutExpired:
+                    now = time.monotonic()
+                    if timeout and now-start > timeout:
+                        raise
+                    sample = child_sample(proc)
+                    if sample:
+                        seconds, ram = sample
+                        cpu = max(0, seconds-prev[1])*100/(now-prev[0])/(os.cpu_count() or 1)
+                        prev = now, seconds
+                        stats.update(peak_cpu_pct=max(stats.get("peak_cpu_pct", 0), round(cpu, 2)),
+                                     peak_mb=max(stats.get("peak_mb", 0), round(ram, 2)))
+                        with lease(pool_root()/"gate"):
+                            update(cpu, ram)
+        except BaseException:
+            proc.kill()
+            proc.communicate()
+            raise
+    result = subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+    if check:
+        result.check_returncode()
+    return result
+
+
+def media_run(command, stage, **kwargs):
+    profile = resource_profile()
+    begin = time.monotonic()
+    with worker(profile) as (threads, update):
+        started = time.monotonic()
+        stats = dict(threads=threads, queue_ms=round((started-begin)*1000), success=False)
+        try:
+            result = execute_media(bounded(command, threads), profile, update, stats, **kwargs)
+            stats["success"] = result.returncode == 0
+            return result
+        finally:
+            record(stage, elapsed_ms=round((time.monotonic()-started)*1000), **stats)
+
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+@lru_cache(maxsize=64)
+def file_version(path, stat_key):
+    return digest(path)
+
+
+def content_id(path):
+    path = Path(path).resolve()
+    st = path.stat()
+    return file_version(path, (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino))
+
+
+def extract(exe, source, dest, ms, track="0:v:0", length=None, crop=None):
+    """Cache neutral frames or PCM only, never reviewer text or compositions."""
+    source, dest = Path(source).resolve(), Path(dest)
+    audio = length is not None
+    if (not re.fullmatch(r"0:(?:\d+|[av]:\d+)", track) or ms < 0 or (audio and length <= 0)
+            or dest.suffix.lower() != (".wav" if audio else ".png") or dest.exists()):
+        raise ValueError("media: track/start/duration/new .wav or .png")
+    binary = shutil.which(str(exe)) or str(Path(exe).resolve())
+    args = ["-nostdin", "-v", "error", "-n", "-ss", str(ms/1000), "-i", str(source), "-map", track]
+    args += (["-vn", "-t", str(length/1000), "-c:a", "pcm_s16le"] if audio else ["-frames:v", "1"])
+    if crop:
+        if audio or not re.fullmatch(r"[1-9]\d*:[1-9]\d*:\d+:\d+", crop):
+            raise ValueError("crop W:H:X:Y")
+        args += ["-vf", "crop="+crop+":exact=1"]
+    def build(path):
+        media_run([binary, *args, str(path)], "audio" if audio else "frame", check=True, timeout=300)
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError("empty extraction")
+    if not os.getenv("AV_WORK"):
+        build(dest)
+        return
+    root = Path(os.environ["AV_WORK"]).resolve()/"neutral"
+    root.mkdir(parents=True, exist_ok=True)
+    key = fingerprint([content_id(binary), content_id(source), track, ms, length, crop, "pcm16/png-v1"])
+    cached, seal = root/(key+dest.suffix.lower()), root/(key+".sha256")
+    with lease(root/(key+".lock")):
+        if not (cached.is_file() and seal.is_file() and not cached.is_symlink()
+                and digest(cached) == seal.read_text("ascii")):
+            with tempfile.TemporaryDirectory(dir=root) as folder:
+                tmp = Path(folder)/cached.name
+                build(tmp)
+                tmp.replace(cached)
+                mark = Path(folder)/seal.name
+                mark.write_text(digest(cached), "ascii")
+                mark.replace(seal)
+        else:
+            record("audio" if audio else "frame", cache_hit=True)
+        with cached.open("rb") as src, dest.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+
+
+def media_cli(argv):
+    p = argparse.ArgumentParser(description="Shared FFmpeg budget and private neutral media")
+    p.add_argument("action", choices=("frame", "audio", "run", "meter", "status"))
+    p.add_argument("--ffmpeg", default="ffmpeg")
+    p.add_argument("--source", type=Path)
+    p.add_argument("--output", type=Path)
+    p.add_argument("--start-ms", type=int, default=0)
+    p.add_argument("--duration-ms", type=int)
+    p.add_argument("--track")
+    p.add_argument("--crop")
+    p.add_argument("--stage", default="custom")
+    p.add_argument("--tokens", type=int)
+    p.add_argument("--cached", type=int)
+    p.add_argument("--elapsed-ms", type=int)
+    rest = []
+    if "--" in argv:
+        k = argv.index("--")
+        argv, rest = argv[:k], argv[k+1:]
+    a = p.parse_args(argv)
+    try:
+        name = resource_profile()
+        if not re.fullmatch(r"[\w.-]{1,64}", a.stage):
+            raise ValueError("stage")
+        if a.action == "run":
+            if not rest:
+                raise ValueError("run -- [FFmpeg arguments]")
+            return media_run([a.ffmpeg, "-nostdin", "-n", *rest], a.stage).returncode
+        if a.action == "status":
+            print(json.dumps(dict(profile=name, limits=RESOURCES[name], pool=str(pool_root()),
+                                  work=os.getenv("AV_WORK"))))
+        elif a.action == "meter":
+            if (not os.getenv("AV_WORK") or a.elapsed_ms is None or a.elapsed_ms < 0
+                    or (a.tokens is not None and a.tokens < 0)
+                    or (a.cached is not None and (a.tokens is None or not 0 <= a.cached <= a.tokens))):
+                raise ValueError("AV_WORK, elapsed_ms, tokens")
+            record(a.stage, elapsed_ms=a.elapsed_ms, tokens=a.tokens, cached=a.cached)
+        else:
+            if not a.source or not a.output or (a.action == "audio") != (a.duration_ms is not None):
+                raise ValueError("source/output/duration")
+            extract(a.ffmpeg, a.source, a.output, a.start_ms,
+                    a.track or ("0:a:0" if a.duration_ms else "0:v:0"), a.duration_ms, a.crop)
+    except (ValueError, OSError, subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+    return 0
+
+
+
+def font_scope(fonts):
+    if fonts is None:
+        return None
+    if not fonts.is_dir():
+        raise ValueError("fonts")
+    return sorted((p.name, content_id(p)) for p in fonts.iterdir() if p.is_file())
+
+
+def bind_decisions(qa, data, cues, fonts, issues):
+    # Seal only the relevant composition. Preserve legacy read-only inventories.
+    keys = {}
+    scope = fingerprint([data.get("source_sha256"), data.get("layout"), (data.get("scene") or {}).get("layout"),
+                         data.get("reading"),
+                         data.get("graphics"), font_scope(fonts), qa["limits"],
+                         (qa.get("geometry") or {}).get("scope")])
+    rows = [fingerprint(vars(c)) for c in cues]
+    values = {}
+    for item in qa["issues"]:
+        values.setdefault(f"{item['code']}:{item['cue']}", []).append(item)
+    for peak in qa["peaks"]:
+        values[f"peak:{peak['start']}-{peak['end']}"] = peak
+    for code, indices in qa["required_decisions"].items():
+        involved = set(indices)
+        for item in values[code] if isinstance(values[code], list) else []:
+            if isinstance(item.get("value"), dict):
+                involved.update(item["value"].get("cues", []))
+        linked = [cues[n-1] for i in involved if i for n in qa["groups"].get(i, [i])]
+        if linked:
+            start, end = min(c.start for c in linked), max(c.end for c in linked)
+            affected = [rows[i] for i,c in enumerate(cues) if c.start < end and c.end > start]
+        else:
+            affected = rows
+        keys[code] = fingerprint([scope, code, values[code], affected])
+    saved = data.get("decision_keys", {})
+    if "reading" in data or "decision_keys" in data:
+        for code in data.get("decisions", {}):
+            if code not in keys or saved.get(code) != keys[code]:
+                issues.append("stale:" + code)
+    qa["decision_keys"] = keys
+    qa["obsolete"] = sorted(set(data.get("decisions", {}))-set(keys))
+
+
+def renderer(path, executable, height=None, fonts=None, previous=None):
+    if path.suffix.lower() != ".ass":
+        raise ValueError("ASS")
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    events = [line for line in lines if line.strip().startswith("Dialogue:")]
+    header = "\n".join(line for line in lines if not line.strip().startswith("Dialogue:"))
+    cues = read(path)
+    if len(events) != len(cues) or not cues:
+        raise ValueError("events")
+    w, h = cues[0].canvas
+    if height is not None:
+        w, h = round(w*height/h), height
+    if min(w,h) < 1 or w*h > 33554432:
+        raise ValueError("resolution")
+    exe = shutil.which(str(executable)) or str(Path(executable).resolve())
+    fonts = fonts or (path.parent/"fonts" if (path.parent/"fonts").is_dir() else None)
+    scope = fingerprint(["alpha-v2", header, w, h, font_scope(fonts), content_id(exe)])
+    saved = {}
+    if previous:
+        prior = json.loads(previous.read_text("utf-8-sig"))
+        old = prior.get("technical", prior).get("geometry")
+        if not isinstance(old, dict):
+            raise ValueError("previous geometry")
+        if old["proof"] != fingerprint([old["scope"], old["pairs"]]):
+            raise ValueError("previous proof")
+        if old["scope"] == scope and fonts and font_scope(fonts):
+            saved = old["pairs"]
+    report = dict(scope=scope, size=[w,h], pairs={}, hidden=[], reused=0, checked=0)
+    table = bytes([0]*16+[1]*240)
+
+    @lru_cache(maxsize=48)
+    def mask(index, instant):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder/"cue.ass").write_text(header+"\n"+events[index-1]+"\n", encoding="utf8")
+            option = ""
+            if fonts:
+                (folder/"fonts").mkdir()
+                for src in fonts.iterdir():
+                    if src.is_file() and src.suffix.lower() in (".ttf", ".otf", ".ttc", ".otc"):
+                        shutil.copyfile(src, folder/"fonts"/src.name)
+                option = ":fontsdir=fonts"
+            cmd = [exe, "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                   f"color=black@0:s={w}x{h}:r=25,format=rgba",
+                   "-vf", f"settb=1/1000,setpts=PTS+{instant+1},ass=cue.ass:alpha=1{option},alphaextract",
+                   "-frames:v", "1", "-f", "rawvideo", "-"]
+            try:
+                proc = media_run(cmd, "glyph", cwd=folder, capture_output=True, timeout=60)
+            except subprocess.TimeoutExpired as exc:
+                raise ValueError("ffmpeg timeout") from exc
+            if proc.returncode or len(proc.stdout) != w*h:
+                raise ValueError("alpha: "+proc.stderr.decode("utf8","replace")[-500:])
+            pixels = proc.stdout.translate(table)
+            if 1 not in pixels and not dynamic(index) and index not in report["hidden"]:
+                report["hidden"].append(index)
+            return {y: bits for y in range(h)
+                    if (bits := int.from_bytes(pixels[y*w:(y+1)*w], "little"))}
+
+    def dynamic(i):
+        return bool(cues[i-1].controls[0].get("effect") or
+                    re.search(r"\\(?:move|t\(|fad|k)", events[i-1], re.I))
+
+    def collision(i, j, start, end):
+        key = fingerprint([events[i-1], events[j-1], start, end])
+        if key in saved:
+            hit, hidden_a, hidden_b = saved[key]
+            for n, hidden in ((i,hidden_a), (j,hidden_b)):
+                if hidden and n not in report["hidden"]:
+                    report["hidden"].append(n)
+            report["reused"] += 1
+        else:
+            a, b = dynamic(i), dynamic(j)
+            hit = False
+            for t in range(start, end, 40 if a or b else end-start):
+                left = mask(i, t if a else cues[i-1].start)
+                right = mask(j, t if b else cues[j-1].start)
+                if any(left[y] & right[y] for y in left.keys() & right.keys()):
+                    hit = True
+                    break
+        report["pairs"][key] = [hit, i in report["hidden"], j in report["hidden"]]
+        report["checked"] += 1
+        if report["checked"] % 250 == 0:
+            record("pairs", checked=report["checked"])
+        return hit
+    collision.report = report
+    return collision
+
+
+def logical_reading(cues, config):
+    from dataclasses import replace
+    result, members, last, kinds = list(cues), {}, {}, {}
+    if not isinstance(config, dict) or not isinstance(config.get("tracks", {}), dict):
+        raise ValueError("reading")
+    if any(not isinstance(k,str) or not k.isdecimal() or not 1 <= int(k) <= len(cues)
+           or not isinstance(v,str) or not v.strip() for k,v in config.get("tracks", {}).items()):
+        raise ValueError("reading tracks")
+    if any(type(i) is not int or not 1 <= i <= len(cues) for i in config.get("pause", [])):
+        raise ValueError("reading pause")
+    styles = {"Tela": "interface", "Placa": "sign", "Carta": "pause", **config.get("styles", {})}
+    for n, c in sorted(enumerate(cues, 1), key=lambda item: item[1].start):
+        row = c.controls[0] if c.controls and isinstance(c.controls[0], dict) else {}
+        style = row.get("style", "")
+        kind = "pause" if n in config.get("pause", []) else styles.get(style, "dialogue")
+        if kind not in ("dialogue", "interface", "sign", "pause"):
+            raise ValueError("reading category")
+        kinds[n] = kind
+        track = config.get("tracks", {}).get(str(n))
+        if not track or kind == "dialogue" or graphic_only(c) or c.end <= c.start:
+            continue
+        key = (style, kind, track)
+        head = last.get(key)
+        if head:
+            first = result[head-1]
+            if first.end > c.start:
+                raise ValueError(f"overlapping track {track}")
+            if first.end == c.start and first.text == c.text:
+                result[head-1] = replace(first, end=c.end)
+                result[n-1] = replace(c, replica=head)
+                members.setdefault(head, [head]).append(n)
+                continue
+        last[key] = n
+    return result, members, kinds
+
+
+
+# End AV operations
 
 
 def digest(path):
@@ -434,8 +924,8 @@ def probe_media(source, exe):
     import subprocess
     if not exe:
         return dict(video=False, audio=None, decoded=False)
-    proc = subprocess.run([str(exe), "-nostdin", "-hide_banner", "-xerror", "-i", str(source),
-                           "-map", "0:v:0", "-map", "0:a?", "-t", "2", "-f", "null", "-"],
+    proc = media_run([str(exe), "-nostdin", "-hide_banner", "-xerror", "-i", str(source),
+                           "-map", "0:v:0", "-map", "0:a?", "-t", "2", "-f", "null", "-"], "probe",
                           capture_output=True, timeout=90)
     log = proc.stderr.decode("utf8", "replace").split("Stream mapping:")[0]
     m = re.search(r"Duration: (\d+):(\d+):(\d+)\.(\d\d)", log)
@@ -623,7 +1113,7 @@ def layout_review(result, ref, issues):
 
 
 
-# ASS 1.21.1. Coordinates in plans are in script space, times in milliseconds.
+# ASS 1.22.0. Coordinates in plans are in script space, times in milliseconds.
 ROLES_ASS = {"dialogue", "thought", "remote", "interface", "document", "title",
              "effect", "sign", "mask", "credit", "song", "background"}
 
@@ -770,7 +1260,7 @@ def scene_frame(exe, video, folder, fonts, shot, cues, header, rows, index):
     logs, timings = [], {}
     def run(args, cwd):
         start = time.monotonic()
-        proc = subprocess.run([exe, "-nostdin", "-hide_banner", "-n", *args], cwd=cwd,
+        proc = media_run([exe, "-nostdin", "-hide_banner", "-n", *args], "scene", cwd=cwd,
                               capture_output=True, timeout=90)
         logs.extend(proc.stderr.decode("utf8", "replace").splitlines())
         if proc.returncode:
@@ -785,8 +1275,9 @@ def scene_frame(exe, video, folder, fonts, shot, cues, header, rows, index):
                 if f.is_file() and not f.is_symlink() and f.suffix.lower() in (".ttf",".otf",".ttc"):
                     shutil.copyfile(f, tmp/"fonts"/(str(j)+f.suffix))
         source = frame/"source.png"
-        _, timings["seek"] = run(["-ss",str(ms/1000),"-i",str(video.resolve()),
-                                   "-map","0:v:0","-frames:v","1",str(source)], tmp)
+        start = time.monotonic()
+        extract(exe, video, source, ms)
+        timings["seek"] = round(1000*(time.monotonic()-start))
         samples = []
         for name, members in [("base",set()),("full",active),("solo",target),("rest",active-target)]:
             vf = "[0:v]settb=1/1000,setpts=PTS-STARTPTS+"+str(ms)
@@ -1030,9 +1521,9 @@ def retry_ocr(exe, ocr, frame, languages, force=False):
     text = first.stdout.decode("utf8", "replace").strip()
     row = dict(ocr=text)
     if force or first.returncode or len(text) < 4:
-        filtered = subprocess.run([str(exe), "-nostdin", "-v", "error", "-i", str(frame),
+        filtered = media_run([str(exe), "-nostdin", "-v", "error", "-i", str(frame),
                                    "-vf", "format=gray,eq=contrast=1.6,scale=iw*2:ih*2,transpose=1",
-                                   "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "-"],
+                                   "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "-"], "ocr",
                                   check=True, capture_output=True, timeout=60)
         alt = subprocess.run([str(ocr), "stdin", "stdout", "-l", languages, "--psm", "6"],
                              input=filtered.stdout, capture_output=True, timeout=60)
@@ -1053,9 +1544,9 @@ def scan(source, folder, exe, ocr=None, languages="jpn+eng", start=0, end=None, 
     if focus:
         select = "showinfo"
     with (folder / "scan.log").open("wb") as log:
-        subprocess.run([str(exe), "-nostdin", "-hide_banner", "-n", *seek, *limit, "-i", str(source),
+        media_run([str(exe), "-nostdin", "-hide_banner", "-n", *seek, *limit, "-i", str(source),
                         "-map", "0:v:0", "-vf", select, "-vsync", "vfr", "-q:v", "2",
-                        str(folder / "%07d.jpg")], stderr=log, stdout=subprocess.DEVNULL, check=True)
+                        str(folder / "%07d.jpg")], "scan", stderr=log, stdout=subprocess.DEVNULL, check=True)
     count = 0
     with (folder / "scan.log").open(encoding="utf8", errors="replace") as log, \
             (folder / "index.jsonl").open("x", encoding="utf8") as out:
@@ -1127,7 +1618,7 @@ def reading_peaks(cues, limit):
     return peaks
 
 
-def visual_report(data, source, output, profile, exe=None, root=None):
+def visual_report(data, source, output, profile, exe=None, root=None, previous=None):
     issues, linked, ids = [], set(), set()
     still = profile == "image"
     total = 1 if still else data["duration_ms"]
@@ -1201,12 +1692,17 @@ def visual_report(data, source, output, profile, exe=None, root=None):
         if is_ass and (large or data.get("scene") is not None or data.get("graphics")
                        or any(c.art for c in cues) or any(c.placed for c in cues)):
             scene_evidence(root, data, issues)
-        qa = audit(cues, profile, render=renderer(output, exe) if exe and is_ass and not large else None)
-        if is_ass and qa["counts"].get("render_budget") and not data.get("scene"):
-            issues.append("scene_evidence")
+        fonts = root/"fonts" if root and (root/"fonts").is_dir() else None
+        reading = data.get("reading", {})
+        local = ((data.get("scene") or {}).get("interface") or {}).get("local", {})
+        height = reading.get("height", local.get("height"))
+        if height and local.get("height", height) != height:
+            issues.append("resolution")
+        render = renderer(output, exe, height, fonts, previous) if exe and is_ass else None
+        qa = audit(cues, profile, render=render, reading=reading)
         if not cues or qa["errors"] or any(c.end > total for c in cues):
             issues.append("technical")
-        qa["peaks"] = reading_peaks(cues, qa["limits"]["cps"])
+        qa["peaks"] = reading_peaks(logical_reading(cues, reading)[0], qa["limits"]["cps"])
         if qa["counts"].get("dense"):
             issues.append("peak_capacity")
     counts = Counter()
@@ -1280,6 +1776,7 @@ def visual_report(data, source, output, profile, exe=None, root=None):
         issues.append(missing + ":unmapped")
     if not still:
         decisions(qa, data, links, issues)
+        bind_decisions(qa, data, cues, fonts, issues)
     if output.suffix.lower() == ".ass" and not still:
         styles = data.get("sign_styles", ["Placa", "Sign", "Signs"])
         if not isinstance(styles, list) or not styles or not all(map(filled, styles)):
@@ -1303,6 +1800,7 @@ def visual_main(argv):
     p.add_argument("output", type=Path)
     p.add_argument("--focus", action="store_true")
     p.add_argument("--inventory", type=Path)
+    p.add_argument("--previous", type=Path)
     p.add_argument("--layout", type=Path)
     p.add_argument("--profile", choices=[*PROFILES, "image"])
     p.add_argument("--ffmpeg", type=Path)
@@ -1312,6 +1810,8 @@ def visual_main(argv):
     p.add_argument("--end-ms", type=int)
     args = p.parse_args(argv)
     try:
+        if args.previous and (args.action != "visual" or not args.ffmpeg or args.output.suffix.lower() != ".ass"):
+            raise ValueError("--previous: visual ASS --ffmpeg")
         if args.layout and (args.action != "visual" or args.profile == "image"
                             or args.output.suffix.lower() != ".ass"):
             raise ValueError("layout: visual ASS")
@@ -1337,7 +1837,7 @@ def visual_main(argv):
                 if check_layout(data["scene"]["layout"]) != current:
                     raise ValueError("layout:changed")
             root = args.inventory.resolve().parent
-            result = visual_report(data, args.source, args.output, args.profile, args.ffmpeg, root)
+            result = visual_report(data, args.source, args.output, args.profile, args.ffmpeg, root, args.previous)
             if (root/"session.json").is_file():
                 if (root/"versions").resolve() != root/"versions":
                     raise ValueError("versions")
@@ -1731,7 +2231,8 @@ def interface_test(argv):
                                "--cpus", cpu, "--memory", mem, "--memory-swap", mem,
                                "--mount", f"type=bind,source={root},target=/in,readonly",
                                "-w", "/in", "--entrypoint", "ffmpeg", args.image]
-                p = subprocess.run(command+["-nostdin", "-hide_banner", "-nostats"]+opts, cwd=root,
+                run = subprocess.run if args.development else lambda cmd, **kw: media_run(cmd, "interface", **kw)
+                p = run(command+["-nostdin", "-hide_banner", "-nostats"]+opts, cwd=root,
                                    capture_output=True, timeout=300)
                 log = p.stderr.decode("utf8", "replace")
                 if p.returncode or not re.search(r"fontselect: \(Liberation Sans.*LiberationSans-Bold", log):
@@ -1778,6 +2279,8 @@ def interface_test(argv):
 def main(argv=None):
     import sys
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "media":
+        return media_cli(argv[1:])
     if argv and argv[0] == "interface":
         return interface_cli(argv[1:])
     if argv and argv[0] == "interface-test":
@@ -1798,20 +2301,29 @@ def main(argv=None):
         parser.add_argument("--" + option, dest=name.replace("-", "_"), type=int)
     parser.add_argument("--glossario", dest="glossary", type=Path)
     parser.add_argument("--ffmpeg", type=Path)
+    parser.add_argument("--fonts", type=Path)
+    parser.add_argument("--height", type=int)
+    parser.add_argument("--previous", type=Path)
+    parser.add_argument("--reading", type=Path)
     args = vars(parser.parse_args(argv))
     try:
         path = args.pop("file")
         cues = read(path)
         glossary = args.pop("glossary")
         exe = args.pop("ffmpeg")
+        options = [args.pop(k) for k in ("height", "fonts", "previous")]
+        if not exe and any(v is not None for v in options):
+            raise ValueError("--ffmpeg")
+        if args["reading"]:
+            args["reading"] = json.loads(args["reading"].read_text("utf-8-sig"))
         if glossary:
             args["glossary"] = json.loads(glossary.read_text(encoding="utf-8-sig"))
         if exe:
-            args["render"] = renderer(path, exe)
+            args["render"] = renderer(path, exe, *options)
         source = args.pop("source")
         strict = args.pop("strict")
         result = audit(cues, source=read(source) if source else None, **args)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))
     return int(bool(result["issues"] if strict else result["errors"]))

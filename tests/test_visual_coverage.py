@@ -245,6 +245,7 @@ class Coverage(unittest.TestCase):
         import runpy
         from unittest.mock import patch
         retry = runpy.run_path(str(SCRIPT))["retry_ocr"]
+        retry.__globals__["execute_media"] = lambda cmd, *a, **kw: subprocess.run(cmd, **kw)
         responses = [subprocess.CompletedProcess([], 0, stdout=b) for b in
                      (b"", b"filtered", b"candidate")]
         with patch("subprocess.run", side_effect=responses) as run:

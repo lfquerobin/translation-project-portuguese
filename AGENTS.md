@@ -8,6 +8,8 @@ Para legendas, áudio e roteiros, consulte o [fluxo audiovisual](docs/audiovisua
 
 Para ASS com vídeo, use DIAGRAMACAO.json. Na integração de interfaces, prefira C10 completa (full), com light opcional. Verifique licenças, sincronização, cortes e compatibilidade. Preserve o original, o mapa de estilos e as provas renderizadas. Na tradução e revisão, confirme a compatibilidade básica com uma prova local na resolução de entrega, em um renderizador. Confira legibilidade, estabilidade temporal e transições. Reserve Docker, benchmarks, matrizes de resoluções e renderizadores e testes de estresse ao desenvolvimento e à regressão, salvo pedido explícito do usuário para o teste específico. Não inicie Docker nem exija esses testes para aprovar uma entrega de rotina. O perfil completo define a arte e não autoriza testes extras.
 
+Somente no audiovisual, use o perfil Equilibrado por padrão. Todos os revisores devem compartilhar AV_POOL e usar o controlador media, com AV_WORK privado por episódio. Compartilhe apenas mídia neutra. Confira os grupos de leitura e renove as decisões afetadas conforme a seção de recursos em audiovisual.md.
+
 Só para vídeo e imagens, antes de abrir registros, separe os espaços com `prepare`. Revisores independentes leem apenas a fonte, instruções neutras e progresso técnico próprio. Sele os pareceres com `freeze` antes de compartilhar. Se houver exposição, refaça o trecho com outro revisor em contexto limpo.
 
 Quando houver vídeo ou imagem no escopo, aplique automaticamente a [auditoria de cobertura visual](docs/audiovisual.md#auditoria-de-cobertura-visual). Exija busca independente de omissões e conferência integral da montagem antes da aprovação. Exclua o texto literário, inclusive em obras ilustradas.

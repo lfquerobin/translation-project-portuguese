@@ -175,7 +175,8 @@ Dialogue: 0,0:08:53.45,0:08:53.49,Default,,0,0,0,,Unchanged"""
                     log += f"pts: {pts} t:0.01 avg:0.01\n"
                 return SimpleNamespace(returncode=0, stdout=b"", stderr=log.encode())
             with patch("subprocess.run", side_effect=run) as proc, patch.dict(
-                    AV["interface_test"].__globals__, interface_fit=lambda *a: {}):
+                    AV["interface_test"].__globals__, interface_fit=lambda *a: {},
+                    execute_media=lambda cmd, *a, **kw: __import__("subprocess").run(cmd, **kw)):
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     AV["interface_test"](args+["--image","local"])
                 proc.assert_not_called()
@@ -215,3 +216,88 @@ Dialogue: 0,0:08:53.45,0:08:53.49,Default,,0,0,0,,Unchanged"""
         issues.clear()
         AV["interface_review"](result,proof,issues)
         self.assertFalse(issues)
+
+
+class Operations(unittest.TestCase):
+    def test_budget(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", clear=True):
+            self.assertEqual(AV["resource_profile"](), "balanced")
+        cap = AV["capacity"]
+        self.assertEqual(cap("balanced", [], None, None), (2, 2))
+        self.assertEqual(cap("performance", [dict(profile="eco", cpu=0, ram=1)], None, None), (1,2))
+        for busy in [dict(cpu=35,ram=1), dict(cpu=0,ram=2048)]:
+            self.assertEqual(cap("balanced", [dict(profile="balanced", **busy)], None, None), (1,1))
+        self.assertEqual(cap("balanced", [], (1,0,1), (101,3,1)), (1,1))
+        cmd = AV["bounded"](["ffmpeg", "-threads", "8", "-i", "a", "b"], 2)
+        self.assertNotIn("8", cmd)
+        self.assertEqual(cmd.count("-threads"), 2)
+
+    def test_e01(self):
+        Cue = AV["Cue"]
+        events = [Cue(i*100, i*100+100, "texto", ({"style":"Tela"}, []), "2") for i in range(4)]
+        config = dict(tracks={str(i):"chat0" for i in range(1,5)})
+        events[3].start += 10
+        logical, groups, kinds = AV["logical_reading"](events, config)
+        self.assertEqual(groups, {1:[1,2,3]})
+        self.assertEqual(logical[0].end, 300)
+        self.assertEqual(events[0].end, 100)
+        self.assertEqual(kinds[1], "interface")
+        calls = []
+        AV["simultaneous"]([events[0]]*25, [1]*25, dict(cps=17), lambda *a: None,
+                           lambda *a: calls.append(a))
+        self.assertEqual(len(calls), 300)
+        qa = dict(limits={}, peaks=[], groups={}, issues=[dict(code="cps",cue=1)],
+                  required_decisions={"cps:1":[1]})
+        data = dict(reading={},decisions={"cps:1":"reviewed"})
+        bind = AV["bind_decisions"]
+        bind(qa,data,events,None,[])
+        data["decision_keys"] = qa["decision_keys"]
+        issues = []
+        events[2].text = "other"
+        bind(qa,data,events,None,issues)
+        self.assertFalse(issues)
+        events[1].start = 80
+        bind(qa,data,events,None,issues)
+        self.assertEqual(issues, ["stale:cps:1"])
+
+    def test_pair_proof_and_glyphs(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path, proof = folder/"sample.ass", folder/"qa.json"
+            fonts = folder/"fonts"
+            fonts.mkdir()
+            font = fonts/"test.ttf"
+            font.write_bytes(b"first")
+            header = ("[Script Info]\nPlayResX: 4\nPlayResY: 2\n[Events]\n"
+                      "Format: Layer, Start, End, Style, Text\n")
+            rows = [f"Dialogue: 0,0:00:0{n}.00,0:00:0{n+1}.00,Tela,{{\\frz21}}{c}\n"
+                    for n, c in [(0,"A"),(0,"B"),(1,"C"),(1,"D")]]
+            path.write_text(header+"".join(rows), "utf8")
+            def fake(cmd, stage, cwd, **kw):
+                letter = (cwd/"cue.ass").read_text("utf8").strip()[-1]
+                # Same bounding boxes for both diagonals, only C/D share ink.
+                left = bytes([255,0,0,0,0,0,0,255])
+                right = bytes([0,0,0,255,255,0,0,0])
+                return SimpleNamespace(returncode=0, stdout=right if letter=="B" else left)
+            def run(previous=None):
+                render = AV["renderer"](path, Path(__file__), fonts=fonts, previous=previous)
+                self.assertFalse(render(1,2,0,1000))
+                self.assertTrue(render(3,4,1000,2000))
+                report = render.report
+                report["proof"] = AV["fingerprint"]([report["scope"], report["pairs"]])
+                return report
+            with patch.dict(AV["renderer"].__globals__, media_run=fake):
+                report = run()
+                proof.write_text(json.dumps(dict(geometry=report)), "utf8")
+                self.assertEqual(run(proof)["reused"], 2)
+                path.write_text((header+"".join(rows)).replace("}D","}E"), "utf8")
+                self.assertEqual(run(proof)["reused"], 1)
+                font.write_bytes(b"second")
+                self.assertEqual(run(proof)["reused"], 0)
+                report["pairs"].clear()
+                proof.write_text(json.dumps(dict(geometry=report)), "utf8")
+                with self.assertRaisesRegex(ValueError, "proof"):
+                    run(proof)

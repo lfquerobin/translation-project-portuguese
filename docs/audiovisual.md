@@ -52,7 +52,7 @@ Teste a reprodução e registre em `listening_test` o que ouviu na faixa selecio
 
 Revise `timings` nas duas direções. Abaixo de 70% em qualquer uma, explique em `timing_reason`. Sem interseção, corrija. Só compartilhe eventos se o grupo tiver referências idênticas e o mesmo `group_reason` fundamentado. Para documentos (`document: true`) e legendas de placa com 80 caracteres ou mais, compare versões distintas em `live_text` e `pause_text` e justifique em `choice_reason`. Priorize enredo e emoção, depois humor, informação e decoração. Compare duração, intensidade e excesso de caracteres de cada pico. Registre em `decisions` uma justificativa por chave de `technical.required_decisions`, inclusive picos. Descreva verificações e revisão final, vincule `reviewed_sha256` à entrega revisada. Cada execução válida de `visual`, inclusive com bloqueios, preserva cópia, inventário e resultado em `versions/`. Confira o resultado antes de promover uma versão.
 
-### Diagramação ASS · 1.21.1
+### Diagramação ASS · 1.22.0
 
 Na configuração de ASS com vídeo, ofereça a diagramação separadamente da tradução, da revisão e da entrega. Leia a escolha persistida em DIAGRAMACAO.json junto de CONFIG.md antes de perguntar. Registre a referência estética opcional, os recursos e a validação. Sem escolha, mantenha o fluxo anterior. Não altere a diagramação editorial nem o escopo de músicas, textos secundários ou tempos sem acordo.
 
@@ -173,7 +173,7 @@ Funções válidas em `role`: `dialogue`, `thought`, `remote`, `interface`, `doc
 
 `scene.json` registra os dados do plano, arquivos, tempo e resultados. Código 0 indica leitura sem linhas rejeitadas e pode conter alertas. 1 registra linhas inválidas e 2 indica erro de execução. Linhas inválidas com tempos legíveis podem aparecer no contexto renderizado. Uma amostra isolada não reproduz todo o empilhamento temporal. Confira a reprodução. Os PNGs `source`, `full`, `solo`, `rest` e `phone` mostram original, composição, foco, restante e prova reduzida em cinza.
 
-Os alertas estimam diferenças RGB em 480 × 270 a partir de 18 níveis em um canal. `contrast` indica mediana da diferença absoluta de luma abaixo de 32 em 255. Há falsos positivos em máscaras e falsos negativos em traços finos. `hidden` e `overlap` pedem inspeção, inclusive de empilhamento automático. A triagem limita pares muito densos, renderização isolada a 250 pares e, acima de 2.000 eventos legíveis, usa geometria aproximada no comando visual. Revise casos excedentes em lotes. Acima de 65 textos simultâneos, a lista do pico é parcial e a aprovação fica bloqueada.
+Os alertas estimam diferenças RGB em 480 × 270 a partir de 18 níveis em um canal. `contrast` indica mediana da diferença absoluta de luma abaixo de 32 em 255. Há falsos positivos em máscaras e falsos negativos em traços finos. `hidden` e `overlap` pedem inspeção, inclusive de empilhamento automático. Acima de 65 textos simultâneos, a lista do pico é parcial e a aprovação fica bloqueada.
 
 Para ASS posicionado, com vetores, grupos ou alta carga, vincule o resultado ao inventário da sessão antes de executar `visual`. Repita o mesmo `graphics` no inventário. Acrescente `"scene":{"folder":"prova","sha256":"…","review":"…","decisions":{}}` com o hash de `scene.json` impresso por `scene`, parecer e decisão específica para cada chave de `warnings`. Use pasta simples sem caminho. Corrija e refaça se houve alteração. As decisões de leitura continuam em `decisions` na raiz. Uma prova sem quadros, alterada, de outra versão ou com linhas inválidas não libera a entrega.
 
@@ -286,3 +286,31 @@ python -m src.translation_project roteiro en.ttml pt.ttml --compare --project pa
 - [TTML](https://www.w3.org/TR/ttml2/) (.ttml, .dfxp) e [IMSC de texto](https://www.w3.org/TR/ttml-imsc1.2/) (.ttml, .imsc) exigem o namespace TTML e tempo de mídia paralelo nos elementos p com begin e end ou dur. Aceitam relógio, quadros, deslocamentos, span e br. O idioma xml:lang da raiz acompanha o destino. Ficam de fora imagens, tempos ou idiomas aninhados, DTD e CDATA. A verificação não certifica conformidade nem renderiza regiões.
 - SSA V4 exige Format e Dialogue com Text por último. Preserve nomes, estilos, comandos e quebras explícitas. Desenhos ficam fora do fluxo.
 - Para roteiros, use profile screenplay e formats ["fdx","fountain"]. Remova timing e --profile, use paper-harbor-screenplay e adapte os nomes dos arquivos nos três comandos. Traduza cabeçalhos de cena, ações, rubricas e falas conforme a voz de cada personagem. Preserve as identificações de personagem. FDX cobre parágrafos usuais de Content em Script e mantém capa e metadados. Em [Fountain](https://fountain.io/syntax/), use blocos separados por linhas vazias, notas isoladas e marcadores explícitos de ação (!) ou personagem (@) quando houver ambiguidade. Confira transições, ênfase, diálogos simultâneos e paginação no editor de destino.
+
+## Recursos e leitura
+
+Apenas audiovisual. A revisão editorial e a arte são independentes do consumo. Use AV_PROFILE=balanced por padrão. Os valores abaixo indicam processos simultâneos, threads por codec ou filtro, meta de CPU e memória em MiB.
+
+| Perfil | Processos | Threads | CPU | MiB |
+|---|---:|---:|---:|---:|
+| eco | 1 | 2 | 20% | 1024 |
+| balanced | 2 | 2 | 35% | 2048 |
+| performance | 4 | 4 | 65% | 4096 |
+
+Todos os revisores devem usar a mesma pasta local absoluta AV_POOL (padrão temporário do usuário) e AV_WORK privado por episódio. Separe os pareceres até congelá-los. O controlador reduz a prioridade quando possível e restringe novas entradas a um processo com uma thread sob pressão. CPU e RAM são metas amostradas, sem garantia de teto. Processos externos ficam fora da fila.
+
+Exemplos após audiovisual.py, com FFmpeg no PATH. Escolha saídas novas.
+
+    media status
+    media frame --source video.mkv --start-ms 1200 --crop 400:300:60:50 --output recorte.png
+    media audio --source video.mkv --track 0:a:0 --start-ms 0 --duration-ms 5000 --output fala.wav
+    media run --stage prova -- -i entrada.mkv -frames:v 1 prova.png
+    media meter --stage revisao --elapsed-ms 8100 --tokens 500 --cached 200
+
+Use uma saída por chamada de media run. Em AV_WORK, neutral guarda mídia por hash de fonte, ferramenta e parâmetros. metrics.jsonl registra tempos, fila e amostras disponíveis. Omita tokens desconhecidos. Sem AV_WORK não há cache persistente nem relatório de consumo.
+
+No inventário visual novo, inclua `"reading": {"height":1080,"styles":{"Tela":"interface","Placa":"sign","Carta":"pause"},"tracks":{"12":"chat0","13":"chat0"},"pause":[42]}` e adapte os índices (base 1). O restante é dialogue. Use pause só para leitura em pausa. Em auditoria avulsa passe o objeto interno por --reading arquivo.json. Apenas fragmentos contíguos de mesmo texto, trilha, estilo e categoria visual contam juntos. Revise lacunas e mudanças de conteúdo. Os eventos e seus tempos continuam intactos.
+
+Use --ffmpeg com fontes locais em fonts junto ao ASS (em visual, na raiz da prova), ou --fonts DIRETORIO e --height ALTURA na auditoria avulsa. A base é PlayRes. Inspecione recortes e fontes substituídas. O teste isolado usa alfa a partir de 16/255 e amostra animações a cada 40 ms. Confira transições rápidas, empilhamento e eventos hidden no quadro composto. Examine o progresso a cada 250 pares, sem corte por total. Em visual ou em auditoria avulsa use --previous relatorio.json de origem confiável, no mesmo ambiente de fontes. Só reaproveite geometria com pasta de fontes, prova íntegra e pares idênticos em tempo e composição isolada. Confira checked e reused. Alterações no cabeçalho, FFmpeg, fontes ou resolução renovam a prova.
+
+Em visual, revise as justificativas e guarde em decision_keys as chaves de technical.decision_keys das decisões aceitas. Remova obsolete, reavalie stale e renove a prova final completa. Inventários legados sem reading nem chaves não atestam equivalência. Não copie pareceres entre versões.
