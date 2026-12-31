@@ -623,7 +623,7 @@ def layout_review(result, ref, issues):
 
 
 
-# ASS 1.21.0. Coordinates in plans are in script space, times in milliseconds.
+# ASS 1.21.1. Coordinates in plans are in script space, times in milliseconds.
 ROLES_ASS = {"dialogue", "thought", "remote", "interface", "document", "title",
              "effect", "sign", "mask", "credit", "song", "background"}
 
@@ -1405,14 +1405,24 @@ def interface_review(result, proof, issues):
         n = proof["frames"]
         if type(n) is not int or n < 1 or not detail(proof["sync"]) or not detail(proof["cuts"]):
             raise ValueError("interface:proof")
-        for engine in RENDER_ENGINES:
-            for h in RENDER_HEIGHTS:
-                row = proof["matrix"][engine][str(h)]
-                if (type(row["frames"]) is not int or row["frames"] != n
-                        or row["clock"] is not True or row["fit"] is not True
-                        or not detail(row["evidence"]) or row["playback"] not in ("pass", "limited")
-                        or (row["playback"] == "limited" and not detail(row.get("fallback")))):
-                    issues.append(f"interface:{engine}:{h}")
+        def check_row(row, label):
+            if (type(row["frames"]) is not int or row["frames"] != n
+                    or row["clock"] is not True or row["fit"] is not True
+                    or not detail(row["evidence"]) or row["playback"] not in ("pass", "limited")
+                    or (row["playback"] == "limited" and not detail(row.get("fallback")))):
+                issues.append(f"interface:{label}")
+
+        # Preserve existing development proofs. Never infer a test scope from artwork.
+        if "local" in proof:
+            row = proof["local"]
+            if ("matrix" in proof or not filled(row["renderer"])
+                    or type(row["height"]) is not int or row["height"] < 1):
+                raise ValueError("interface:local")
+            check_row(row, "local")
+        else:
+            for engine in RENDER_ENGINES:
+                for h in RENDER_HEIGHTS:
+                    check_row(proof["matrix"][engine][str(h)], f"{engine}:{h}")
     except (ValueError, KeyError, TypeError, AttributeError):
         issues.append("interface:evidence")
 
@@ -1612,7 +1622,7 @@ def interface_cli(argv):
     return 0
 
 
-def interface_fit(lines, plan, draw):
+def interface_fit(lines, plan, draw, heights=(1080,)):
     """Check the right edge of each horizontal label, retaining intentional viewport clips."""
     samples, rows = {}, []
     lower = min(interface_clock(plan).values())
@@ -1642,7 +1652,7 @@ def interface_fit(lines, plan, draw):
     if not all(f"PlayRes{k}: {n}" in header for k,n in (("X",1920),("Y",1080))):
         raise ValueError("interface:1920x1080 script")
     margins = {}
-    for h in RENDER_HEIGHTS:
+    for h in heights:
         widths = []
         for start in range(0, len(samples), 10):
             batch = list(samples)[start:start+10]
@@ -1679,8 +1689,16 @@ def interface_test(argv):
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--fonts", type=Path, required=True)
     parser.add_argument("--ffmpeg", default="ffmpeg")
-    parser.add_argument("--image", help="Local Docker image with FFmpeg")
+    parser.add_argument("--height", type=int, help="Local delivery height (default 1080, 16:9)")
+    parser.add_argument("--development", action="store_true",
+                        help="Opt in to the multi-resolution benchmark for development or explicit requests")
+    parser.add_argument("--image", help="Local Docker image with FFmpeg (requires --development)")
     args = parser.parse_args(argv)
+    if args.image is not None and (not args.development or not args.image):
+        parser.error("--image requires --development and a local image name")
+    if args.height is not None and (args.development or not 0 < args.height <= 8640 or args.height % 18):
+        parser.error("--height requires local mode and an even 16:9 frame (multiple of 18, up to 8640)")
+    heights = RENDER_HEIGHTS if args.development else (args.height or 1080,)
     try:
         plan = json.loads(args.plan.read_text("utf-8-sig"))
         interface_rights(plan["licenses"])
@@ -1726,23 +1744,29 @@ def interface_test(argv):
                                 "-vf", "ass=ruler.ass:fontsdir=fonts,format=gray", "-frames:v", "1",
                                 "-threads", "1", "-f", "rawvideo", "-"])[0]
 
-            report["right_gap"] = interface_fit(lines, plan, draw)
+            report["scope"] = "development" if args.development else "local"
+            report["right_gap"] = interface_fit(lines, plan, draw, heights)
             limits = [("2","1024m"), ("1","768m"), ("0.5","512m")] if args.image else [("2","1024m")]
             for cpu, mem in limits:
-                for h in RENDER_HEIGHTS:
+                for h in heights:
+                    render = "ass=test.ass:fontsdir=fonts"
+                    if args.development:
+                        render = f"bench=start,{render},bench=stop"
                     vf = (f"trim=start={pts[0]/1000}:end={plan['end_ms']/1000},"
-                          f"scale={h*16//9}:{h},format=yuv420p,bench=start,"
-                          "ass=test.ass:fontsdir=fonts,bench=stop,settb=1/1000,showinfo")
+                          f"scale={h*16//9}:{h},format=yuv420p,{render},settb=1/1000,showinfo")
                     threads = "2" if cpu == "2" else "1"
                     _, log = execute(["-threads", threads, "-filter_threads", threads, "-copyts",
                                       "-i", video, "-an", "-frames:v", str(len(pts)), "-vf", vf,
                                       "-fps_mode", "passthrough", "-f", "null", "-"], cpu, mem)
                     times = [int(t) for t in re.findall(r"\bpts:\s*(-?\d+)",log)]
                     bench = [1000*float(t) for t in re.findall(r"\bt:([\d.]+) avg:",log)]
-                    if times != pts or len(bench) != len(pts):
+                    if times != pts or (args.development and len(bench) != len(pts)):
                         raise ValueError(f"interface:PTS:{h}")
-                    report["results"].append(dict(height=h, cpu=cpu, memory=mem if args.image else None,
-                                                  mean_ms=sum(bench)/len(bench), peak_ms=max(bench)))
+                    row = dict(height=h, clock=True, frames=len(times))
+                    if args.development:
+                        row.update(cpu=cpu, memory=mem if args.image else None,
+                                   mean_ms=sum(bench)/len(bench), peak_ms=max(bench))
+                    report["results"].append(row)
         write_new(args.output, report)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))

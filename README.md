@@ -4,7 +4,7 @@ Português · [English](#literary-translation-into-portuguese)
 
 **Novos formatos e configuração** · [IDML, LaTeX, FB2, RTF, AsciiDoc, ODS e ODP](docs/documentos.md#arquivos-editoriais) · [PSD, ORA, SVG e CBR](docs/manga.md#arquivos-de-quadrinhos) · [TTML, IMSC, SSA, FDX e Fountain](docs/audiovisual.md) · [Jogos e visual novels](docs/jogos.md) · [Nomes de projetos](docs/configuracao.md#nome-do-projeto) · [XLIFF, gettext, TMX e TBX](docs/documentos.md#intercâmbio-bilíngue) · [Localização de XLSX, CSV, TSV e JSON](docs/documentos.md#planilhas-e-localização)
 
-**Guia 1.6.0** · [Novidades, compatibilidade e atualização](docs/versao-1.6.0.md)
+**Guia 1.6.1** · [Novidades, compatibilidade e atualização](docs/versao-1.6.1.md)
 
 Traduza literatura de qualquer idioma para o português. O padrão é o português brasileiro. Para um trecho avulso, basta indicar a tarefa e colar o texto. Para uma obra contínua, mantenha fontes, glossário e revisões em um repositório por obra ou edição.
 
@@ -162,7 +162,7 @@ Para usos comerciais fora dessas permissões, [solicite autorização ao autor](
 
 **New formats and setup** · [IDML, LaTeX, FB2, RTF, AsciiDoc, ODS and ODP](docs/documentos.md#arquivos-editoriais) · [PSD, ORA, SVG and CBR](docs/manga.md#arquivos-de-quadrinhos) · [TTML, IMSC, SSA, FDX and Fountain](docs/audiovisual.md) · [Games and visual novels](docs/jogos.md) · [XLIFF, gettext, TMX and TBX](docs/documentos.md#intercâmbio-bilíngue) · [XLSX, CSV, TSV and JSON localization](docs/documentos.md#planilhas-e-localização)
 
-**Guide 1.6.0** · [Release notes and upgrade instructions in Portuguese](docs/versao-1.6.0.md)
+**Guide 1.6.1** · [Release notes and upgrade instructions in Portuguese](docs/versao-1.6.1.md)
 
 This guide covers literary translation from any language into Portuguese. Brazilian Portuguese is the default. Follow the variety chosen for each work. Keep a separate repository for each work or edition, including source texts, translations, glossary and review history. The linked guides and command names are in Portuguese.
 

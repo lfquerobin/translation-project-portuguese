@@ -52,7 +52,7 @@ Teste a reprodução e registre em `listening_test` o que ouviu na faixa selecio
 
 Revise `timings` nas duas direções. Abaixo de 70% em qualquer uma, explique em `timing_reason`. Sem interseção, corrija. Só compartilhe eventos se o grupo tiver referências idênticas e o mesmo `group_reason` fundamentado. Para documentos (`document: true`) e legendas de placa com 80 caracteres ou mais, compare versões distintas em `live_text` e `pause_text` e justifique em `choice_reason`. Priorize enredo e emoção, depois humor, informação e decoração. Compare duração, intensidade e excesso de caracteres de cada pico. Registre em `decisions` uma justificativa por chave de `technical.required_decisions`, inclusive picos. Descreva verificações e revisão final, vincule `reviewed_sha256` à entrega revisada. Cada execução válida de `visual`, inclusive com bloqueios, preserva cópia, inventário e resultado em `versions/`. Confira o resultado antes de promover uma versão.
 
-### Diagramação ASS · 1.21.0
+### Diagramação ASS · 1.21.1
 
 Na configuração de ASS com vídeo, ofereça a diagramação separadamente da tradução, da revisão e da entrega. Leia a escolha persistida em DIAGRAMACAO.json junto de CONFIG.md antes de perguntar. Registre a referência estética opcional, os recursos e a validação. Sem escolha, mantenha o fluxo anterior. Não altere a diagramação editorial nem o escopo de músicas, textos secundários ou tempos sem acordo.
 
@@ -100,19 +100,25 @@ Exemplo de estrutura. Preencha as licenças reais antes de executar. A lista vaz
 }
 ```
 
-Crie a configuração uma vez. Para escolher o leve, acrescente `--render light` ao primeiro comando e use nomes de saída distintos. O teste exige FFmpeg com libass. Para a matriz Docker, repita o último comando com uma nova saída e `--image imagem-local:versao` em vez de `--ffmpeg ffmpeg`. Use uma imagem Linux local confiável com FFmpeg, libass e fontconfig. O teste roda sem rede com 0,5 CPU e 512 MiB, 1 CPU e 768 MiB e 2 CPUs e 1 GiB. Use um recorte sem áudio com os PTS originais.
+Na tradução e revisão, confirme a compatibilidade básica com uma prova local na resolução de entrega, em um renderizador. Confira legibilidade, estabilidade temporal e transições. Reserve Docker, benchmarks, matrizes de resoluções e renderizadores e testes de estresse ao desenvolvimento e à regressão, salvo pedido explícito do usuário para o teste específico. Não inicie Docker nem exija esses testes para aprovar uma entrega de rotina. O perfil completo define a arte e não autoriza testes extras.
+
+Crie a configuração uma vez. Para escolher o leve, acrescente `--render light` ao primeiro comando e use nomes de saída distintos. Use um recorte sem áudio com os PTS originais. A prova local usa FFmpeg com libass em 1080p por padrão. Para uma entrega em 720p, use `--height 720`. Para geometria incompatível, faça a prova manual.
 
 ```sh
 traducao audiovisual layout immersive DIAGRAMACAO.json
 traducao audiovisual interface base.ass c10.ass --plan interface.json --layout DIAGRAMACAO.json
-traducao audiovisual interface-test c10.ass clip.mkv proof.json --plan interface.json --fonts fonts --ffmpeg ffmpeg
+traducao audiovisual interface-test c10.ass clip.mkv local.json --plan interface.json --fonts fonts --ffmpeg ffmpeg
 ```
 
 Em `licenses`, registre `name`, `kind` (inclua `font` e `code`, separe `model` e `weights` quando usados), `source`, `license`, `terms`, `commercial: true` confirmado e `delivery` igual a `external` ou `licensed` com `notice` neste último caso. Anexe o mesmo registro à prova. O verificador confere declarações, não concede direitos.
 
-A prova exige `render`, `ass_sha256`, `licenses`, `frames`, `sync`, `cuts` e `matrix`. Para cada chave `libass`, `xy`, `mod` e `docker` use as alturas "540", "720", "1080", "1440" e "2160". Cada linha exige `frames` igual ao total do intervalo, `clock: true`, `fit: true`, descrição verificável em `evidence` e `playback` igual a `pass` ou `limited` com `fallback`. O teste automático mede o libass local ou no Docker. Registre separadamente o xy-VSFilter e o VSFilterMod. Não preencha resultados sem executar o teste.
+Marque a tomada integrada com `interface: true`. Para a aprovação de rotina, preencha `scene.interface` com `render`, `ass_sha256`, `licenses`, `frames`, `sync`, `cuts` e um objeto `local`. Nele registre o `renderer` utilizado e a altura de entrega `height` em pixels inteiros positivos. Inclua `frames` igual ao total do intervalo, `clock: true`, `fit: true`, descrição verificável em `evidence` e `playback` igual a `pass` ou `limited` com alternativa testada em `fallback`. O relatório local fornece apenas medições. Compare cada quadro integrado e cada transição com a fonte. Mantenha a conferência independente, a aprovação humana e as outras provas da cena. Mudou o ASS, a fonte ou o vídeo, refaça as verificações afetadas.
 
-Valide os cinco tamanhos em cada renderizador, confrontando todos os quadros e as transições com a fonte e a versão anterior. Marque `interface: true` na tomada integrada. Para aprovação, anexe a prova em `scene.interface`. Registre as limitações e a alternativa testada quando os picos excederem o intervalo de quadro ou a reprodução não acompanhar a taxa. As medições do filtro não representam o player inteiro. A simulação não certifica celulares e TVs. Mantenha as demais provas de cena, a conferência independente e a aprovação humana. Mudou o ASS, a fonte ou o vídeo, refaça a prova.
+##### Desenvolvimento e pedidos explícitos
+
+Execute apenas os testes solicitados. Para medir o desempenho do libass nas cinco alturas, acrescente `--development` ao último comando e use outra saída. Para Docker, adicione também `--image imagem-local:versao` com imagem Linux local confiável contendo FFmpeg, libass e fontconfig. Os limites sem rede são 0,5 CPU/512 MiB, 1 CPU/768 MiB e 2 CPUs/1 GiB. Os tempos do filtro não certificam aparelhos.
+
+Para a regressão completa, substitua `local` por `matrix`. As matrizes anteriores continuam válidas. Cada ambiente `libass`, `xy`, `mod` e `docker` exige as chaves "540", "720", "1080", "1440" e "2160" com os mesmos controles de quadros, relógio, encaixe, evidência e reprodução. Registre xy-VSFilter e VSFilterMod separadamente. Não presuma resultados sem executar os testes.
 
 ### Composição de legendas ASS
 
@@ -123,7 +129,7 @@ Aplique a ASS com vídeo. Preserve o método linguístico, o formato contratado 
 1. **Função.** Descreva a hierarquia e o canal de cada estilo em um mapa privado reutilizável. Diferencie fala, pensamento, rádio, sistema, conversa digital, documento, placa, título, onomatopeia, créditos e efeitos. Preserve o desenho da obra. Não imponha um estilo de outra série.
 2. **Fontes.** Confira família, variante, peso, itálico, acentos, símbolos e trocas em linha. Compare as fontes pedidas e as selecionadas pelo libass, inclusive no aparelho de destino sem fontes de edição. Se precisar substituir, registre a alternativa e refaça quebras e provas. Antes de distribuir, confira a licença de cada fonte.
 3. **Recorrência.** Mantenha um modelo por elemento, inclusive chats e telas de jogo. Compare margens, peso, alinhamento, paleta e ordem de leitura entre episódios. Registre exceções da cena. Use `expect` para congelar campos ASS, com nomes em minúsculas e valores exatos.
-4. **Área útil.** Delimite a imagem ativa, barras e recorte de segurança. Preserve barras quando facilitam a leitura. Confira também o corte que remove as barras. Compare altura aparente dos glifos, margens e quebras na resolução real e no celular. Tamanho nominal de fonte não mede altura visível.
+4. **Área útil.** Delimite a imagem ativa, barras e recorte de segurança. Preserve barras quando facilitam a leitura. Confira também o corte que remove as barras. Compare altura aparente dos glifos, margens e quebras na resolução de entrega. Tamanho nominal de fonte não mede altura visível.
 5. **Canais.** Para rádio, interface ou pensamento, indique em `signal` um sinal que sobreviva em cinza, como posição, itálico ou rótulo. Não dependa só de cor. Evite identificar vozes que a obra ainda oculta.
 6. **Máscaras.** Escolha entre integrar ao objeto, aproximar ou usar a margem. Só cubra escrita substituída com máscara ASS reversível e quando a arte puder ser preservada. Limite o recorte à superfície. Confira textura, ornamentos, números úteis, transparência, primeiro plano e rastros. Se houver dano, prefira texto adjacente.
 7. **Perspectiva.** Meça cantos, origem e linha de base. Ajuste rotação, cisalhamento e escala às bordas, conferindo a extremidade mais comprimida. Em documento inclinado, preserve espaços e proporção das letras. Não force o preenchimento da caixa.
@@ -134,7 +140,7 @@ Aplique a ASS com vídeo. Preserve o método linguístico, o formato contratado 
 12. **Mensagem única.** Agrupe manualmente cópias gráficas de um mesmo texto, sombras e máscaras pelo índice original de evento, a partir de 1. Só o principal entra no cálculo de leitura e no vínculo de tradução. Uma réplica textual deve ser idêntica e caber no tempo do principal. Mantenha falas iguais de pessoas distintas separadas. Não agrupe mensagens sucessivas para baixar a velocidade.
 13. **Montagem.** Confira fonte, elemento isolado, demais camadas e montagem final. Marque rostos, ação e texto indispensável em `protect`. Camadas diferentes ainda podem colidir. Escolha o conjunto de foco sem incluir nele a fala concorrente. Em sobreposição intencional, justifique o resultado visto.
 14. **Leitura.** Defina a prioridade narrativa. Em grupos densos de textos curtos, registre o conjunto como documento e compare leitura normal e pausada, assim como nas placas extensas. Teste se a pessoa identifica primeiro a informação decisiva, sem antecipar revelações. Para cardápios, separe prato e comentário. Para bilhetes, preserve remetente, ordem e resposta.
-15. **Reprodução.** Confira a entrega em resolução nativa e reduzida, com busca até o meio de efeitos. Verifique atraso e queda de quadros no reprodutor de destino. Se necessário, teste uma versão simples. Não confunda custo de extração com desempenho de reprodução. Guarde a prova anterior ao simplificar.
+15. **Reprodução.** Confira a entrega na resolução de entrega, com busca até o meio de efeitos. Verifique atraso e queda de quadros no reprodutor de destino. Se necessário, teste uma versão simples. Não confunda custo de extração com desempenho de reprodução. Guarde a prova anterior ao simplificar.
 
 #### Como gerar e conferir a prova
 

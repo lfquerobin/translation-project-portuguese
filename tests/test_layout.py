@@ -133,9 +133,68 @@ Dialogue: 0,0:08:53.45,0:08:53.49,Default,,0,0,0,,Unchanged"""
             im=bytearray(h*(h*16//9))
             im[(h//20)*(h*16//9)+round(200*h/1080)] = 255
             return im
-        self.assertEqual(len(AV["interface_fit"](lines,self.plan,raster)),5)
+        self.assertEqual(list(AV["interface_fit"](lines,self.plan,raster)),["1080"])
+        self.assertEqual(len(AV["interface_fit"](lines,self.plan,raster,AV["RENDER_HEIGHTS"])),5)
         with self.assertRaises(ValueError):
             AV["interface_fit"]([l.replace("160,60","390,60") for l in lines],self.plan,raster)
+
+    def test_routine_proof(self):
+        result = dict(plan=dict(layout=self.cfg), ass_sha256="a"*64)
+        row = dict(renderer="libass", height=1080, frames=3, clock=True, fit=True,
+                   playback="pass", evidence="Checked transitions locally")
+        proof = dict(render="full", ass_sha256="a"*64, licenses=self.licenses, frames=3,
+                     cuts="Reviewed text edges", sync="Checked all timestamps", local=row)
+        issues = []
+        AV["interface_review"](result, proof, issues)
+        self.assertEqual(issues, [])
+        for change in [dict(licenses=[]), dict(sync=""), dict(cuts=""), dict(matrix={}),
+                       dict(ass_sha256="b"*64), dict(render="light"), dict(local=None)] + [
+                dict(local=dict(row, **bad)) for bad in
+                [dict(renderer=""), dict(height=True), dict(frames=2), dict(clock=False),
+                 dict(fit=False), dict(evidence=""), dict(playback="limited")]]:
+            issues = []
+            AV["interface_review"](result, dict(proof, **change), issues)
+            self.assertTrue(issues, change)
+
+    def test_render_scope(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ("LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf", "clip.mkv", "test.ass"):
+                (folder/name).write_bytes(b"example")
+            (folder/"plan.json").write_text(json.dumps(self.plan), "utf8")
+            dest = folder/"out.json"
+            args = list(map(str,[folder/"test.ass", folder/"clip.mkv", dest, "--plan",
+                                 folder/"plan.json", "--fonts", folder]))
+            def run(cmd, **kwargs):
+                log = "fontselect: (Liberation Sans) LiberationSans-Bold\n"
+                for pts in self.plan["pts_ms"]:
+                    log += f"pts: {pts} t:0.01 avg:0.01\n"
+                return SimpleNamespace(returncode=0, stdout=b"", stderr=log.encode())
+            with patch("subprocess.run", side_effect=run) as proc, patch.dict(
+                    AV["interface_test"].__globals__, interface_fit=lambda *a: {}):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    AV["interface_test"](args+["--image","local"])
+                proc.assert_not_called()
+                for flags, count in [([],1), (["--height","720"],1), (["--development"],5),
+                                     (["--development","--image","local"],15)]:
+                    proc.reset_mock()
+                    AV["interface_test"](args+flags)
+                    data = json.loads(dest.read_bytes())
+                    self.assertEqual(len(data["results"]), count)
+                    self.assertEqual(proc.call_count, count)
+                    for call in proc.call_args_list:
+                        cmd = call.args[0]
+                        self.assertEqual(cmd[0]=="docker", count==15)
+                        self.assertEqual("bench=start" in " ".join(cmd), count>1)
+                    if count==1:
+                        self.assertEqual(data["scope"], "local")
+                        self.assertEqual(data["results"][0]["height"],720 if flags else 1080)
+                        self.assertNotIn("peak_ms",data["results"][0])
+                    dest.unlink()
 
     def test_compatibility(self):
         result=dict(plan=dict(layout=self.cfg),ass_sha256="a"*64)

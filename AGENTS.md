@@ -6,7 +6,7 @@ Para PSD, ORA, SVG e CBR, siga [arquivos de quadrinhos](docs/manga.md#arquivos-d
 
 Para legendas, áudio e roteiros, consulte o [fluxo audiovisual](docs/audiovisual.md). Preserve as marcações e confira a cópia final contra a fonte.
 
-Para ASS com vídeo, use DIAGRAMACAO.json. Na integração de interfaces, prefira C10 completa (full), com light opcional. Verifique licenças, sincronização, cortes e compatibilidade. Preserve o original, o mapa de estilos e as provas renderizadas.
+Para ASS com vídeo, use DIAGRAMACAO.json. Na integração de interfaces, prefira C10 completa (full), com light opcional. Verifique licenças, sincronização, cortes e compatibilidade. Preserve o original, o mapa de estilos e as provas renderizadas. Na tradução e revisão, confirme a compatibilidade básica com uma prova local na resolução de entrega, em um renderizador. Confira legibilidade, estabilidade temporal e transições. Reserve Docker, benchmarks, matrizes de resoluções e renderizadores e testes de estresse ao desenvolvimento e à regressão, salvo pedido explícito do usuário para o teste específico. Não inicie Docker nem exija esses testes para aprovar uma entrega de rotina. O perfil completo define a arte e não autoriza testes extras.
 
 Só para vídeo e imagens, antes de abrir registros, separe os espaços com `prepare`. Revisores independentes leem apenas a fonte, instruções neutras e progresso técnico próprio. Sele os pareceres com `freeze` antes de compartilhar. Se houver exposição, refaça o trecho com outro revisor em contexto limpo.
 
